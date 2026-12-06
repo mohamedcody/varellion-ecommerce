@@ -28,10 +28,11 @@ public class ProductController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false, name = "q") String search,
             @RequestParam(required = false) String sort,
+            @RequestParam(required = false) Boolean inStock,
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "20") int limit
     ) {
-        PagedProductsResponse response = productService.getProducts(category, search, sort, page, limit);
+        PagedProductsResponse response = productService.getProducts(category, search, sort, inStock, page, limit);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

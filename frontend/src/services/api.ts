@@ -8,8 +8,19 @@ import {
 import {
   mockCategories,
   mockProducts,
-  mockShippingZones,
 } from '@/data/mockProducts';
+import {
+  CANONICAL_SHIPPING_ZONES,
+  DEFAULT_SHIPPING_FALLBACK_FEE,
+  FREE_SHIPPING_THRESHOLD,
+  calculateShippingFee as calculateCanonicalShippingFee,
+  getCanonicalShippingRatesConfig,
+  GovernorateShippingRate,
+  LiveShippingRatesInput,
+  ShippingRatesConfig,
+} from '@/data/shippingZones';
+
+export type { GovernorateShippingRate, LiveShippingRatesInput, ShippingRatesConfig };
 
 /**
  * Resolves API base URL depending on execution environment (Node.js SSR vs Browser)
@@ -82,6 +93,10 @@ export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
 }
 
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken ?? accessTokenGetter?.() ?? null;
+}
+
 export function setAccessTokenGetter(fn: () => string | null): void {
   accessTokenGetter = fn;
 }
@@ -96,6 +111,8 @@ export function setTokenRefreshHandler(fn: () => Promise<string | null>): void {
 
 export interface RequestApiOptions extends RequestInit {
   timeoutMs?: number;
+  skipAuth?: boolean;
+  _authRetried?: boolean;
 }
 
 interface PendingRequest {
@@ -105,26 +122,57 @@ interface PendingRequest {
   options?: RequestApiOptions;
 }
 
+function normalizeHeaders(headersInit?: HeadersInit): Record<string, string> {
+  if (!headersInit) return {};
+  if (typeof Headers !== 'undefined' && headersInit instanceof Headers) {
+    const normalized: Record<string, string> = {};
+    headersInit.forEach((value, key) => {
+      normalized[key] = value;
+    });
+    return normalized;
+  }
+  if (Array.isArray(headersInit)) {
+    const normalized: Record<string, string> = {};
+    for (const [key, value] of headersInit) {
+      normalized[key] = value;
+    }
+    return normalized;
+  }
+  return { ...(headersInit as Record<string, string>) };
+}
+
+function setAuthorizationHeader(
+  headers: Record<string, string>,
+  token: string
+): Record<string, string> {
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === 'authorization' && key !== 'Authorization') {
+      delete headers[key];
+    }
+  }
+  headers['Authorization'] = `Bearer ${token}`;
+  return headers;
+}
+
 let isRefreshing = false;
 let refreshQueue: PendingRequest[] = [];
 
 function processQueue(error: unknown | null, newToken: string | null = null) {
-  refreshQueue.forEach((req) => {
+  const pending = refreshQueue;
+  refreshQueue = [];
+  pending.forEach((req) => {
     if (error) {
       req.reject(error);
     } else {
-      const replayedHeaders: Record<string, string> = {
-        ...((req.options?.headers as Record<string, string>) || {}),
-      };
+      const replayedHeaders = normalizeHeaders(req.options?.headers);
       if (newToken) {
-        replayedHeaders['Authorization'] = `Bearer ${newToken}`;
+        setAuthorizationHeader(replayedHeaders, newToken);
       }
-      requestApi(req.endpoint, { ...req.options, headers: replayedHeaders })
+      requestApi(req.endpoint, { ...req.options, _authRetried: true, headers: replayedHeaders })
         .then(req.resolve)
         .catch(req.reject);
     }
   });
-  refreshQueue = [];
 }
 
 /**
@@ -138,11 +186,14 @@ export async function requestApi<T>(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options?.headers as Record<string, string>),
+    ...normalizeHeaders(options?.headers),
   };
 
-  const token = inMemoryAccessToken ?? accessTokenGetter?.();
-  if (token && !headers['Authorization']) {
+  const token = getAccessToken();
+  const hasAuthHeader = Object.keys(headers).some(
+    (key) => key.toLowerCase() === 'authorization'
+  );
+  if (!options?.skipAuth && token && !hasAuthHeader) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
@@ -170,6 +221,8 @@ export async function requestApi<T>(
     const {
       signal: _callerSignal,
       timeoutMs: _timeoutMs,
+      skipAuth: _skipAuth,
+      _authRetried: _hasRetried,
       headers: _optionsHeaders,
       ...restOptions
     } = options || {};
@@ -200,9 +253,10 @@ export async function requestApi<T>(
       endpoint.includes('/auth/login') ||
       endpoint.includes('/auth/register') ||
       endpoint.includes('/auth/refresh') ||
-      endpoint.includes('/auth/logout');
+      endpoint.includes('/auth/logout') ||
+      endpoint.includes('/auth/google');
 
-    if (!isAuthRoute) {
+    if (!options?.skipAuth && !options?._authRetried && !isAuthRoute) {
       if (isRefreshing) {
         return new Promise<T>((resolve, reject) => {
           refreshQueue.push({
@@ -216,8 +270,8 @@ export async function requestApi<T>(
 
       isRefreshing = true;
 
+      let freshToken: string | null = null;
       try {
-        let freshToken: string | null = null;
         if (tokenRefreshHandler) {
           freshToken = await tokenRefreshHandler();
         } else {
@@ -230,33 +284,40 @@ export async function requestApi<T>(
           freshToken = refreshRes.accessToken;
         }
 
-        isRefreshing = false;
-        if (freshToken) {
-          setAccessToken(freshToken);
+        if (!freshToken) {
+          throw new Error('Refresh failed to return an access token');
         }
-        processQueue(null, freshToken);
 
-        const replayedHeaders: Record<string, string> = {
-          ...((options?.headers as Record<string, string>) || {}),
-        };
-        if (freshToken) {
-          replayedHeaders['Authorization'] = `Bearer ${freshToken}`;
-        }
-        return await requestApi<T>(endpoint, {
-          ...options,
-          headers: replayedHeaders,
-        });
+        isRefreshing = false;
+        setAccessToken(freshToken);
+        processQueue(null, freshToken);
       } catch (refreshErr) {
         isRefreshing = false;
-        processQueue(refreshErr, null);
-        onAuthExpiredCallback?.();
         const errorData = await res.json().catch(() => null);
-        throw new ApiError(
-          errorData?.message || 'Authentication session expired',
-          401,
-          errorData
-        );
+        const sessionError =
+          refreshErr instanceof ApiError
+            ? refreshErr
+            : new ApiError(
+                errorData?.message || 'Authentication session expired',
+                401,
+                errorData
+              );
+        processQueue(sessionError, null);
+        onAuthExpiredCallback?.();
+        throw sessionError;
       }
+
+      const replayedHeaders = setAuthorizationHeader(
+        normalizeHeaders(options?.headers),
+        freshToken
+      );
+      return await requestApi<T>(endpoint, {
+        ...options,
+        _authRetried: true,
+        headers: replayedHeaders,
+      });
+    } else if (!options?.skipAuth && options?._authRetried && !isAuthRoute) {
+      onAuthExpiredCallback?.();
     }
   }
 
@@ -316,7 +377,7 @@ export function mapProductDto(dto: any): Product {
           isActive: true,
         }
       : undefined,
-    slug: dto.sku || dto.productId,
+    slug: dto.slug || dto.sku || dto.productId,
     sku: dto.sku,
     nameAr: dto.nameAr,
     nameEn: dto.nameEn,
@@ -345,6 +406,23 @@ export function mapProductDto(dto: any): Product {
       isMain: !!img.isMain,
       displayOrder: img.displayOrder ?? 0,
     })),
+    specifications: Array.isArray(dto.specifications)
+      ? dto.specifications
+          .filter(
+            (spec: any) =>
+              spec &&
+              typeof spec.labelAr === 'string' &&
+              spec.labelAr.trim().length > 0 &&
+              typeof spec.valueAr === 'string' &&
+              spec.valueAr.trim().length > 0
+          )
+          .map((spec: any) => ({
+            labelAr: spec.labelAr,
+            labelEn: typeof spec.labelEn === 'string' ? spec.labelEn : '',
+            valueAr: spec.valueAr,
+            valueEn: typeof spec.valueEn === 'string' ? spec.valueEn : '',
+          }))
+      : [],
     createdAt: dto.createdAt,
   };
 }
@@ -427,6 +505,7 @@ export const catalogService = {
       query.append('category', params.categorySlug);
     if (params?.searchQuery) query.append('q', params.searchQuery.trim());
     if (params?.sortBy) query.append('sort', params.sortBy);
+    if (params?.inStockOnly) query.append('inStock', 'true');
     if (params?.page !== undefined)
       query.append('page', params.page.toString());
     if (params?.limit !== undefined)
@@ -472,9 +551,15 @@ export const catalogService = {
       return product ? { ...product } : null;
     }
 
+    // Check alias match from mockProducts catalog fixtures to maintain backwards-compatibility
+    const aliasMatch = mockProducts.find(
+      (m) => m.slug.toLowerCase() === cleanSlug.toLowerCase()
+    );
+    const resolvedIdentifier = aliasMatch ? aliasMatch.sku : cleanSlug;
+
     try {
       const res = await fetchApi<any>(
-        `/products/${encodeURIComponent(cleanSlug)}`
+        `/products/${encodeURIComponent(resolvedIdentifier)}`
       );
       return res.data ? mapProductDto(res.data) : null;
     } catch (error) {
@@ -507,24 +592,113 @@ export const catalogService = {
   },
 
   /**
-   * Fetch Egyptian shipping zones and fees
+   * Fetch authoritative shipping configuration (zones, 27 governorates, threshold) from GET /api/shipping-rates
    */
-  async getShippingZones(): Promise<ShippingZone[]> {
-    return [...mockShippingZones];
+  async getShippingRatesConfig(): Promise<ShippingRatesConfig> {
+    if (USE_MOCK) {
+      return getCanonicalShippingRatesConfig();
+    }
+
+    const res = await requestApi<
+      ApiResponse<ShippingRatesConfig> | ShippingRatesConfig
+    >('/shipping-rates', { skipAuth: true });
+    const payload =
+      res && typeof res === 'object' && 'data' in res ? (res.data as any) : (res as any);
+
+    const zones: ShippingZone[] = Array.isArray(payload?.zones)
+      ? payload.zones.map((zone: any) => ({
+          zoneId: String(zone.zoneId ?? ''),
+          zoneNameAr: String(zone.zoneNameAr ?? ''),
+          zoneNameEn: String(zone.zoneNameEn ?? ''),
+          governorates: Array.isArray(zone.governorates) ? zone.governorates : [],
+          fee: typeof zone.fee === 'number' ? zone.fee : parseFloat(String(zone.fee ?? DEFAULT_SHIPPING_FALLBACK_FEE)),
+          estimatedDeliveryAr: String(zone.estimatedDeliveryAr ?? '2 - 3 أيام عمل'),
+        }))
+      : CANONICAL_SHIPPING_ZONES.map((z) => ({ ...z, governorates: [...z.governorates] }));
+
+    const governorates: GovernorateShippingRate[] = Array.isArray(payload?.governorates)
+      ? payload.governorates.map((gov: any) => ({
+          governorateAr: String(gov.governorateAr ?? ''),
+          governorateEn: String(gov.governorateEn ?? ''),
+          zoneId: String(gov.zoneId ?? ''),
+          fee: typeof gov.fee === 'number' ? gov.fee : parseFloat(String(gov.fee ?? DEFAULT_SHIPPING_FALLBACK_FEE)),
+          estimatedDeliveryAr: String(gov.estimatedDeliveryAr ?? '2 - 3 أيام عمل'),
+          estimatedDeliveryEn: String(gov.estimatedDeliveryEn ?? '2 - 3 business days'),
+        }))
+      : [];
+
+    return {
+      currency: typeof payload?.currency === 'string' ? payload.currency : 'EGP',
+      freeShippingThreshold:
+        typeof payload?.freeShippingThreshold === 'number'
+          ? payload.freeShippingThreshold
+          : FREE_SHIPPING_THRESHOLD,
+      defaultFallbackFee:
+        typeof payload?.defaultFallbackFee === 'number'
+          ? payload.defaultFallbackFee
+          : DEFAULT_SHIPPING_FALLBACK_FEE,
+      zones,
+      governorates,
+    };
   },
 
   /**
-   * Calculate shipping fee by governorate
+   * Fetch Egyptian shipping zones and fees from authoritative backend endpoint GET /api/shipping-rates
    */
-  calculateShippingFee(governorate: string): number {
-    const trimmed = governorate.trim();
-    for (const zone of mockShippingZones) {
-      if (
-        zone.governorates.some((g) => g.toLowerCase() === trimmed.toLowerCase())
-      ) {
-        return zone.fee;
-      }
+  async getShippingZones(): Promise<ShippingZone[]> {
+    if (USE_MOCK) {
+      return CANONICAL_SHIPPING_ZONES.map((z) => ({
+        ...z,
+        governorates: [...z.governorates],
+      }));
     }
-    return 60; // default baseline for Egypt
+
+    const res = await requestApi<
+      ApiResponse<ShippingRatesConfig | ShippingZone[]> | ShippingRatesConfig | ShippingZone[]
+    >('/shipping-rates', { skipAuth: true });
+    const payload =
+      res && typeof res === 'object' && 'data' in res ? res.data : res;
+
+    const rawZones = Array.isArray(payload)
+      ? payload
+      : payload && typeof payload === 'object' && Array.isArray((payload as any).zones)
+        ? (payload as any).zones
+        : [];
+
+    return rawZones.map((zone: any) => ({
+      zoneId: String(zone.zoneId ?? ''),
+      zoneNameAr: String(zone.zoneNameAr ?? ''),
+      zoneNameEn: String(zone.zoneNameEn ?? ''),
+      governorates: Array.isArray(zone.governorates) ? zone.governorates : [],
+      fee:
+        typeof zone.fee === 'number'
+          ? zone.fee
+          : parseFloat(String(zone.fee ?? DEFAULT_SHIPPING_FALLBACK_FEE)),
+      estimatedDeliveryAr: String(zone.estimatedDeliveryAr ?? '2 - 3 أيام عمل'),
+    }));
+  },
+
+  /**
+   * Calculate shipping fee by governorate, optionally using fetched live rates and subtotal
+   */
+  calculateShippingFee(
+    governorate: string,
+    liveRatesOrSubtotal?: LiveShippingRatesInput | number,
+    maybeLiveRates?: LiveShippingRatesInput
+  ): number {
+    const subtotal = typeof liveRatesOrSubtotal === 'number' ? liveRatesOrSubtotal : 0;
+    const liveRates =
+      typeof liveRatesOrSubtotal === 'number' ? maybeLiveRates : liveRatesOrSubtotal;
+    const trimmed = (governorate || '').trim();
+
+    if (!trimmed) {
+      return subtotal >= FREE_SHIPPING_THRESHOLD && subtotal > 0
+        ? 0
+        : DEFAULT_SHIPPING_FALLBACK_FEE;
+    }
+
+    return calculateCanonicalShippingFee(trimmed, subtotal, liveRates).fee;
   },
 };
+
+export const apiService = catalogService;

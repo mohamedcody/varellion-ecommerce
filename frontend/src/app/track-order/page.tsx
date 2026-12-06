@@ -20,21 +20,7 @@ import {
   ArrowRight,
   HelpCircle,
 } from 'lucide-react';
-
-const EGYPTIAN_PHONE_REGEX = /^01[0125][0-9]{8}$/;
-
-function normalizeEgyptianPhone(raw: string): string {
-  if (!raw) return '';
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('0020')) {
-    digits = '0' + digits.substring(4);
-  } else if (digits.startsWith('20') && digits.length === 12) {
-    digits = '0' + digits.substring(2);
-  } else if (!digits.startsWith('0') && digits.length === 10 && ['10', '11', '12', '15'].some((p) => digits.startsWith(p))) {
-    digits = '0' + digits;
-  }
-  return digits;
-}
+import { normalizeEgyptianPhone, EGYPTIAN_PHONE_REGEX } from '@/lib/utils/phone';
 
 function TrackOrderContent() {
   const searchParams = useSearchParams();
@@ -139,7 +125,7 @@ function TrackOrderContent() {
         >
           الرئيسية
         </Link>
-        <span>/</span>
+        <span aria-hidden="true">/</span>
         <span className="text-foreground font-semibold">تتبع حالة الشحنة</span>
       </nav>
 
@@ -147,7 +133,7 @@ function TrackOrderContent() {
       <div className="mb-8 border-b border-border/50 pb-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
+            <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
               تتبع شحنتك وطلبك
             </h1>
             <p className="text-xs md:text-sm text-muted-foreground mt-1">

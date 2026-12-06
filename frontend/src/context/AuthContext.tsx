@@ -24,7 +24,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (credentials: LoginRequest) => Promise<AuthResponse>;
   register: (data: RegisterRequest) => Promise<AuthResponse>;
-  loginWithGoogle: (idToken: string) => Promise<AuthResponse>;
+  loginWithGoogle: (idToken: string, password?: string) => Promise<AuthResponse>;
   logout: () => Promise<void>;
 }
 
@@ -155,13 +155,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Google OAuth Login handler:
-   * Passes verified Google ID Token to backend (/api/auth/google)
+   * Passes verified Google ID Token (and optional password for account-linking challenge) to backend (/api/auth/google)
    * Sets in-memory user and accessToken.
    * Ignores response.refreshToken (relying solely on the HttpOnly cookie set by backend).
    */
   const loginWithGoogle = useCallback(
-    async (idToken: string): Promise<AuthResponse> => {
-      const res = await authService.googleLogin(idToken);
+    async (idToken: string, password?: string): Promise<AuthResponse> => {
+      const res = await authService.googleLogin(idToken, password);
       setApiAccessToken(res.accessToken);
       setAccessToken(res.accessToken);
       setUser({

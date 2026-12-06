@@ -24,6 +24,7 @@ public record ProductDto(
         Integer availableStock,
         Boolean isActive,
         List<ProductImageDto> images,
+        List<ProductSpecificationDto> specifications,
         OffsetDateTime createdAt
 ) {
 }

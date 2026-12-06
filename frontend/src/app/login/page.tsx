@@ -96,11 +96,11 @@ function LoginFormContent() {
       <Card className="border-border/80 shadow-lg bg-card">
         <CardHeader className="text-center space-y-2 pb-6">
           <div className="inline-flex items-center justify-center mx-auto mb-1">
-            <span className="text-2xl font-black tracking-widest text-foreground uppercase font-serif">
+            <span className="text-2xl font-bold tracking-widest text-gold-500 uppercase font-cinzel">
               VARELLION
             </span>
           </div>
-          <CardTitle className="text-2xl font-black text-foreground">
+          <CardTitle className="text-2xl font-bold text-foreground">
             تسجيل دخول العميل
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
@@ -227,7 +227,7 @@ function LoginFormContent() {
             {/* Google Sign-In Integration */}
             <GoogleSignInButton
               safeRedirectUrl={getSafeRedirectUrl(redirectParam)}
-              onError={(msg) => setErrorMessage(msg)}
+              onError={(msg) => setErrorMessage(msg || null)}
               text="signin"
             />
           </form>

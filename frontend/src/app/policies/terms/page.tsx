@@ -18,17 +18,17 @@ export default function TermsPage() {
           <Link href="/" className="hover:text-foreground transition-colors">
             الرئيسية
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="text-foreground font-semibold">الشروط والأحكام</span>
         </nav>
 
         {/* Header */}
         <div className="border-b border-border/60 pb-6 mb-8">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#876725] bg-[#FAF4E8] px-3 py-1 rounded-full border border-[#C5A059]/30 mb-3">
-            <Award className="h-3.5 w-3.5 text-[#C5A059]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-gold-700 bg-gold-100 px-3 py-1 rounded-full border border-gold-500/30 mb-3">
+            <Award className="h-3.5 w-3.5 text-gold-500" aria-hidden="true" />
             <span>معايير النزاهة والفخامة</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
             الشروط والأحكام وضمان الأصالة
           </h1>
           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
@@ -41,7 +41,7 @@ export default function TermsPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>ضمان المواد والخامات الطبيعية 100%</span>
               </CardTitle>
             </CardHeader>
@@ -55,7 +55,7 @@ export default function TermsPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <Award className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>الأسعار والعملة</span>
               </CardTitle>
             </CardHeader>

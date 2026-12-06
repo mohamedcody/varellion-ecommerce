@@ -3,7 +3,8 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Order } from '@/types';
+import { Order, PaymentMethod } from '@/types';
+import { siteConfig } from '@/config/site';
 import { cn } from '@/lib/utils';
 import { OrderTrackingTimeline } from './OrderTrackingTimeline';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
@@ -24,7 +25,42 @@ interface OrderTrackingCardProps {
   order: Order;
 }
 
+function getPaymentMethodDisplay(method?: PaymentMethod): {
+  badgeLabel: string;
+  totalLabel: string;
+} {
+  switch (method) {
+    case 'CARD':
+      return {
+        badgeLabel: 'مدفوع إلكترونياً',
+        totalLabel: 'إجمالي المبلغ المسدد بالكامل:',
+      };
+    case 'INSTAPAY':
+      return {
+        badgeLabel: 'إنستاباي (InstaPay)',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+    case 'VODAFONE_CASH':
+      return {
+        badgeLabel: 'فودافون كاش',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+    case 'CASH_ON_DELIVERY':
+      return {
+        badgeLabel: 'الدفع عند الاستلام',
+        totalLabel: 'المبلغ المطلوب عند الاستلام:',
+      };
+    case 'UNKNOWN':
+    default:
+      return {
+        badgeLabel: 'غير محدد (سجل تاريخي)',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+  }
+}
+
 export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
+  const paymentDisplay = getPaymentMethodDisplay(order.paymentMethod);
   const handlePrint = () => {
     if (typeof window !== 'undefined') {
       window.print();
@@ -60,12 +96,20 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                   'text-xs font-bold px-3 py-1 rounded-full border',
                   order.orderStatus === 'DELIVERED'
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+                    : order.orderStatus === 'RETURNED'
+                    ? 'bg-destructive/10 text-destructive border-destructive/20'
+                    : order.orderStatus === 'EXCHANGED'
+                    ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
                     : 'bg-primary/10 text-primary border border-primary/20'
                 )}
               >
                 {order.statusDisplayAr ||
                   (order.orderStatus === 'DELIVERED'
                     ? 'تم التسليم بنجاح'
+                    : order.orderStatus === 'RETURNED'
+                    ? 'تم استرجاع الطلب'
+                    : order.orderStatus === 'EXCHANGED'
+                    ? 'تم استبدال الطلب'
                     : order.orderStatus === 'SHIPPED'
                     ? 'مع مندوب التوصيل'
                     : order.orderStatus === 'PREPARING'
@@ -73,8 +117,11 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                     : 'تم استلام وتأكيد الطلب')}
               </span>
 
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
-                {order.paymentMethod === 'CARD' ? 'مدفوع إلكترونياً' : 'الدفع عند الاستلام'}
+              <span
+                data-testid="order-payment-method-badge"
+                className="text-xs font-semibold px-2.5 py-1 rounded-full bg-muted text-muted-foreground"
+              >
+                {paymentDisplay.badgeLabel}
               </span>
             </div>
           </div>
@@ -154,7 +201,7 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
 
               <div className="flex flex-wrap gap-2.5 pt-1">
                 <a
-                  href={`https://wa.me/201012345678?text=${whatsappMessage}`}
+                  href={`${siteConfig.whatsappUrl || 'https://wa.me/201000000000'}?text=${whatsappMessage}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
@@ -251,11 +298,7 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                 </div>
 
                 <div className="flex justify-between items-baseline pt-2.5 border-t border-border font-black text-sm text-foreground">
-                  <span>
-                    {order.paymentMethod === 'CARD'
-                      ? 'إجمالي المبلغ المسدد بالكامل:'
-                      : 'المبلغ المطلوب عند الاستلام:'}
-                  </span>
+                  <span>{paymentDisplay.totalLabel}</span>
                   <span className="text-lg text-primary font-black tabular-nums">
                     {(order.totalAmount ?? 0).toLocaleString('ar-EG')}{' '}
                     <span className="text-xs font-bold text-foreground">ج.م</span>

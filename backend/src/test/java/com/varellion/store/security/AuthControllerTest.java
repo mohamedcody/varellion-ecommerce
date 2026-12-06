@@ -1,6 +1,8 @@
 package com.varellion.store.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.varellion.store.common.exception.BusinessException;
+import com.varellion.store.common.exception.GlobalExceptionHandler;
 import com.varellion.store.security.controller.AuthController;
 import com.varellion.store.security.dto.*;
 import com.varellion.store.security.service.AuthService;
@@ -9,9 +11,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,6 +23,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,7 +49,9 @@ class AuthControllerTest {
     void setUp() {
         ReflectionTestUtils.setField(authController, "cookieSecure", false);
         ReflectionTestUtils.setField(authController, "refreshExpirationMs", 604800000L);
-        mockMvc = MockMvcBuilders.standaloneSetup(authController).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(authController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
     }
 
     @Test
@@ -270,5 +277,68 @@ class AuthControllerTest {
                 .andExpect(header().string("Set-Cookie", not(containsString("; Secure"))))
                 .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Register returns HTTP 403 when BusinessException with FORBIDDEN is thrown")
+    void register_WhenReservedAdminEmailForbidden_ShouldReturn403() throws Exception {
+        when(authService.register(any(RegisterRequest.class)))
+                .thenThrow(new BusinessException("لا يمكن التسجيل بهذا البريد الإلكتروني عبر التسجيل العام", HttpStatus.FORBIDDEN));
+
+        RegisterRequest request = new RegisterRequest("admin_wannabe", "admin@varellion.com", "Password123!");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("لا يمكن التسجيل بهذا البريد الإلكتروني عبر التسجيل العام"));
+    }
+
+    @Test
+    @DisplayName("SEC-02: Google OAuth returns HTTP 409 when BusinessException with CONFLICT is thrown")
+    void googleLogin_WhenUnverifiedAccountConflict_ShouldReturn409() throws Exception {
+        String conflictMessage = "يوجد حساب مسجل مسبقاً بهذا البريد الإلكتروني. يرجى إدخال كلمة المرور لتأكيد الملكية وربط حساب Google.";
+        when(authService.googleLogin(any(GoogleLoginRequest.class)))
+                .thenThrow(new BusinessException(conflictMessage, HttpStatus.CONFLICT));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("mock-google-id-token");
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value(conflictMessage));
+    }
+
+    @Test
+    @DisplayName("SEC-02: Google OAuth passes optional password from JSON body into GoogleLoginRequest")
+    void googleLogin_WithPasswordInJson_ShouldPassPasswordToAuthService() throws Exception {
+        AuthResponse authResponse = AuthResponse.builder()
+                .accessToken("mock-google-access-token")
+                .email("google@varellion.com")
+                .username("google_user")
+                .role("USER")
+                .message("Google login successful")
+                .build();
+        AuthResult authResult = new AuthResult(authResponse, "secret-google-refresh-token");
+
+        when(authService.googleLogin(any(GoogleLoginRequest.class))).thenReturn(authResult);
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "idToken", "mock-google-id-token",
+                                "password", "LocalPassword123!"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("mock-google-access-token"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+
+        ArgumentCaptor<GoogleLoginRequest> captor = ArgumentCaptor.forClass(GoogleLoginRequest.class);
+        verify(authService).googleLogin(captor.capture());
+        assertThat(captor.getValue().getIdToken()).isEqualTo("mock-google-id-token");
+        assertThat(captor.getValue().getPassword()).isEqualTo("LocalPassword123!");
     }
 }

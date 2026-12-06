@@ -14,4 +14,11 @@ public class GoogleLoginRequest {
 
     @NotBlank(message = "Google ID token is required")
     private String idToken;
+
+    // Optional local account password required only when linking to an unverified local account
+    private String password;
+
+    public GoogleLoginRequest(String idToken) {
+        this.idToken = idToken;
+    }
 }

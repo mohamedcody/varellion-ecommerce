@@ -103,6 +103,7 @@ describe('ordersService - Track Order & DELIVERED status', () => {
         customerName: 'أحمد محمود',
       };
 
+      vi.spyOn(apiModule, 'getAccessToken').mockReturnValue('test-access-token');
       const requestApiSpy = vi.spyOn(apiModule, 'requestApi').mockResolvedValue({
         success: true,
         data: serverOrder,
@@ -169,6 +170,52 @@ describe('ordersService - Track Order & DELIVERED status', () => {
       });
 
       expect(result).toEqual(serverOrder);
+    });
+  });
+
+  describe('convertToCod', () => {
+    it('authoritatively converts order to COD via backend API and caches result in sessionStorage', async () => {
+      const convertedOrder = {
+        orderId: 'ord-server-001',
+        orderNumber: 'VAR-20261127-1234',
+        orderStatus: 'PENDING_CUSTOMER_CONFIRMATION',
+        paymentMethod: 'CASH_ON_DELIVERY',
+      };
+
+      const requestApiSpy = vi.spyOn(apiModule, 'requestApi').mockResolvedValue({
+        success: true,
+        data: convertedOrder,
+      } as any);
+
+      const result = await ordersService.convertToCod({
+        orderNumber: 'VAR-20261127-1234',
+        phone: '01012345678',
+      });
+
+      expect(requestApiSpy).toHaveBeenCalledWith('/orders/convert-to-cod', {
+        method: 'POST',
+        body: JSON.stringify({
+          orderNumber: 'VAR-20261127-1234',
+          phone: '01012345678',
+        }),
+      });
+      expect(result).toEqual(convertedOrder);
+
+      const cached = sessionStorage.getItem('varellion_last_order');
+      expect(cached).toBe(JSON.stringify(convertedOrder));
+    });
+
+    it('propagates backend error when order conversion fails', async () => {
+      vi.spyOn(apiModule, 'requestApi').mockRejectedValue(
+        new apiModule.ApiError('لا يمكن تحويل طريقة الدفع لطلب ملغي', 400)
+      );
+
+      await expect(
+        ordersService.convertToCod({
+          orderNumber: 'VAR-20261127-9999',
+          phone: '01012345678',
+        })
+      ).rejects.toThrow('لا يمكن تحويل طريقة الدفع لطلب ملغي');
     });
   });
 });

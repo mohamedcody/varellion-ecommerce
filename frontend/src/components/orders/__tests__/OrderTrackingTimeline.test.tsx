@@ -204,4 +204,78 @@ describe('OrderTrackingTimeline - DELIVERED Status & Lifecycle Verification', ()
 
     expect(screen.getByText('غير محدد')).toBeDefined();
   });
+
+  it('displays return confirmation banner and avoids DELIVERY_FAILED error text when status is RETURNED', () => {
+    render(
+      <OrderTrackingTimeline
+        status="RETURNED"
+        createdAt={createdAt}
+        governorate={governorate}
+      />
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('تم استرجاع الطلب');
+    expect(screen.queryByText(/تعذر تسليم الشحنة/i)).toBeNull();
+    expect(screen.queryByText(/المعاينة متاحة مع المندوب قبل السداد/i)).toBeNull();
+    expect(screen.queryByText('الآن')).toBeNull();
+  });
+
+  it('displays exchange confirmation banner and does not highlight step 0 as active when status is EXCHANGED', () => {
+    render(
+      <OrderTrackingTimeline
+        status="EXCHANGED"
+        createdAt={createdAt}
+        governorate={governorate}
+      />
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('تم استبدال الطلب');
+    expect(screen.queryByText(/المعاينة متاحة مع المندوب قبل السداد/i)).toBeNull();
+    const receivedStep = screen.getByTestId('timeline-step-received');
+    expect(receivedStep.textContent).not.toContain('الآن');
+    expect(screen.queryByText('الآن')).toBeNull();
+  });
+
+  it('does not mark delivered step completed when SHIPPED order transitions directly to RETURNED without DELIVERED in statusHistory', () => {
+    const preDeliveryReturnHistory: OrderStatusHistory[] = [
+      { newStatus: 'CONFIRMED', createdAt: '2026-10-28T10:15:00Z' },
+      { newStatus: 'SHIPPED', createdAt: '2026-10-29T09:00:00Z' },
+      { newStatus: 'RETURNED', createdAt: '2026-10-29T18:00:00Z' },
+    ];
+
+    render(
+      <OrderTrackingTimeline
+        status="RETURNED"
+        createdAt={createdAt}
+        governorate={governorate}
+        statusHistory={preDeliveryReturnHistory}
+      />
+    );
+
+    const deliveredStep = screen.getByTestId('timeline-step-delivered');
+    expect(deliveredStep.textContent).not.toContain('مكتمل');
+  });
+
+  it('marks delivered step completed when DELIVERED order transitions to RETURNED', () => {
+    const postDeliveryReturnHistory: OrderStatusHistory[] = [
+      { newStatus: 'CONFIRMED', createdAt: '2026-10-28T10:15:00Z' },
+      { newStatus: 'SHIPPED', createdAt: '2026-10-29T09:00:00Z' },
+      { newStatus: 'DELIVERED', createdAt: '2026-10-29T16:45:00Z' },
+      { newStatus: 'RETURNED', createdAt: '2026-11-02T12:00:00Z' },
+    ];
+
+    render(
+      <OrderTrackingTimeline
+        status="RETURNED"
+        createdAt={createdAt}
+        governorate={governorate}
+        statusHistory={postDeliveryReturnHistory}
+      />
+    );
+
+    const deliveredStep = screen.getByTestId('timeline-step-delivered');
+    expect(deliveredStep.textContent).toContain('مكتمل');
+  });
 });

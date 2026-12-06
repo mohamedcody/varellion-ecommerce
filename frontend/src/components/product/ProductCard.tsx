@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Product } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -22,6 +22,15 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const { addItem } = useCart();
+  const addedTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (addedTimeoutRef.current) {
+        clearTimeout(addedTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const availableImages = product.images?.filter((img) => Boolean(img?.imageUrl)) || [];
   const hasMultipleImages = availableImages.length > 1;
@@ -59,21 +68,24 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
     if (onAddToCart) {
       onAddToCart(product);
     }
-    setTimeout(() => setIsAdded(false), 2200);
+    if (addedTimeoutRef.current) {
+      clearTimeout(addedTimeoutRef.current);
+    }
+    addedTimeoutRef.current = setTimeout(() => setIsAdded(false), 2200);
   };
 
   return (
-    <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-300 hover:border-ivory-300 hover:shadow-md">
-      {/* Product Image Frame with Dual-Image Luxury Crossfade & Mobile Gestures (UX-F08) */}
+    <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#141619] shadow-lg transition-all duration-300 hover:border-[#C5A059]/60 hover:shadow-2xl hover:-translate-y-1 text-start">
+      {/* Product Image Frame with Dual-Image Luxury Crossfade & Mobile Gestures */}
       <div
-        className="relative aspect-square w-full overflow-hidden bg-secondary/50 select-none rounded-t-xl"
+        className="relative aspect-square sm:aspect-4/5 w-full overflow-hidden bg-[#0E0F11] select-none rounded-t-2xl"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
         {/* Clickable Image Layer Linking to Product Details */}
         <Link
           href={`/products/${product.slug}`}
-          className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="absolute inset-0 z-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059] focus-visible:ring-offset-2"
           aria-label={`عرض تفاصيل ${product.nameAr}`}
         >
           {availableImages.length > 0 ? (
@@ -86,7 +98,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
                   key={img.imageId || idx}
                   src={img.imageUrl}
                   alt={img.altAr || product.nameAr}
-                  loading={idx === 0 ? 'lazy' : 'lazy'}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = FALLBACK_IMAGE;
@@ -103,16 +115,19 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               );
             })
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-secondary text-muted-foreground text-xs">
+            <div className="flex h-full w-full items-center justify-center bg-[#0E0F11] text-zinc-500 text-xs">
               لا توجد صورة
             </div>
           )}
         </Link>
 
-        {/* Mobile Dot Indicators for Multi-Image Preview (Positioned as Sibling, Not Nested Inside Link) */}
+        {/* Subtle Vignette Gradient for Depth */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#141619] via-transparent to-black/20 pointer-events-none z-1" />
+
+        {/* Mobile Dot Indicators for Multi-Image Preview */}
         {hasMultipleImages && (
           <div
-            className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-2 z-10 pointer-events-auto"
+            className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-2 z-10 pointer-events-auto"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -128,11 +143,11 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
                   setActiveImageIndex(idx);
                 }}
                 className={cn(
-                  'relative h-1.5 rounded-full transition-[width,background-color] duration-300 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 p-0',
-                  'before:absolute before:-inset-2 before:content-[""]', // WCAG 2.5.8 Target size >= 24px
+                  'relative h-1.5 rounded-full transition-all duration-300 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059] p-0',
+                  'before:absolute before:-inset-2 before:content-[""]',
                   activeImageIndex === idx
-                    ? 'w-4 bg-gold-500'
-                    : 'w-1.5 bg-white/75 hover:bg-white'
+                    ? 'w-5 bg-[#C5A059]'
+                    : 'w-1.5 bg-white/50 hover:bg-white'
                 )}
                 aria-label={`عرض صورة ${idx + 1} من ${availableImages.length} لـ ${product.nameAr}`}
                 aria-current={activeImageIndex === idx}
@@ -141,88 +156,100 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           </div>
         )}
 
-        {/* Stock Badges Overlay */}
+        {/* Stock & Trust Badges Overlay */}
         <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-10 pointer-events-none">
           {product.availableStock <= 0 ? (
-            <Badge variant="outline" className="bg-card/95 text-rose-700 border-rose-200 text-[11px] font-bold shadow-xs">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 backdrop-blur-md shadow-xs">
               نفد من المخزون
-            </Badge>
+            </span>
           ) : product.availableStock <= 5 ? (
-            <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300/60 text-[11px] font-bold shadow-xs">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 backdrop-blur-md shadow-xs">
               متبقي {product.availableStock} قطع فقط
-            </Badge>
-          ) : null}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#0E0F11]/80 text-[#C5A059] border border-[#C5A059]/30 backdrop-blur-md shadow-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>جاهز للشحن</span>
+            </span>
+          )}
         </div>
       </div>
 
       {/* Clickable Content Section */}
       <Link
         href={`/products/${product.slug}`}
-        className="p-4 flex flex-col flex-1 gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="p-4 sm:p-5 flex flex-col flex-1 gap-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059] focus-visible:ring-offset-2"
         aria-label={`تفاصيل ${product.nameAr}`}
       >
-          {/* Category & SKU */}
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span className="font-semibold text-foreground/80 tracking-wide">
-              {product.category?.nameAr || 'منتج أصلي'}
+        {/* Category & SKU */}
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-[#C5A059] tracking-wide text-xs">
+            {product.category?.nameAr || 'منتج أصلي'}
+          </span>
+          <span className="font-mono text-[10px] text-zinc-400 bg-white/5 px-2 py-0.5 rounded border border-white/5">
+            {product.sku}
+          </span>
+        </div>
+
+        {/* Product Title */}
+        <h3 className="font-bold text-base text-white leading-snug line-clamp-2 group-hover:text-[#C5A059] transition-colors">
+          {product.nameAr}
+        </h3>
+
+        {/* Short Description */}
+        <p className="text-xs text-zinc-300 line-clamp-2 leading-relaxed">
+          {product.descriptionAr}
+        </p>
+
+        {/* Price Block */}
+        <div className="mt-auto pt-3.5 flex items-baseline justify-between border-t border-white/10">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-white tabular-nums tracking-tight">
+              {product.price.toLocaleString('ar-EG')}
             </span>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              {product.sku}
-            </span>
+            <span className="text-xs font-semibold text-[#C5A059]">ج.م</span>
           </div>
 
-          {/* Product Title */}
-          <h3 className="font-bold text-base text-foreground leading-snug line-clamp-2 group-hover:text-gold-700 transition-colors">
-            {product.nameAr}
-          </h3>
-
-          {/* Short Description */}
-          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-            {product.descriptionAr}
-          </p>
-
-          {/* Price Block */}
-          <div className="mt-auto pt-3 flex items-baseline justify-between border-t border-border/60">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-black text-foreground tabular-nums">
-                {product.price.toLocaleString('ar-EG')}
-              </span>
-              <span className="text-xs font-bold text-muted-foreground">ج.م</span>
-            </div>
-
-            {product.availableStock > 0 ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                <span>جاهز للشحن</span>
-              </span>
-            ) : (
-              <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">
-                غير متوفر
-              </span>
-            )}
-          </div>
-        </Link>
+          {product.availableStock > 0 ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>معاينة قبل الدفع</span>
+            </span>
+          ) : (
+            <span className="text-[11px] font-bold text-rose-400 bg-rose-500/10 px-2.5 py-0.5 rounded-full border border-rose-500/20">
+              غير متوفر
+            </span>
+          )}
+        </div>
+      </Link>
 
       {/* Action Footer (Quick Add to Cart) */}
-      <div className="p-4 pt-0">
+      <div className="p-4 sm:p-5 pt-0">
         <Button
           onClick={handleAddToCart}
           disabled={product.availableStock <= 0}
           variant={isAdded ? 'secondary' : 'luxury'}
           size="default"
-          className="w-full gap-2 min-h-[44px]"
+          className={cn(
+            'w-full gap-2 min-h-[44px] rounded-xl font-bold text-xs sm:text-sm transition-all shadow-md',
+            isAdded
+              ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'
+              : product.availableStock <= 0
+              ? 'bg-white/5 border border-white/10 text-zinc-500 cursor-not-allowed'
+              : 'bg-[#C5A059] hover:bg-[#D4BC9A] text-[#0E0F11] cursor-pointer active:scale-98'
+          )}
           aria-label={`إضافة ${product.nameAr} إلى سلة المشتريات`}
         >
           {isAdded ? (
             <>
-              <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-              <span className="font-bold text-emerald-800">تمت الإضافة للسلة</span>
+              <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <span className="font-bold text-emerald-400">تمت الإضافة للسلة</span>
             </>
           ) : product.availableStock <= 0 ? (
-            <span className="text-muted-foreground">نفد من المخزون</span>
+            <span>نفد من المخزون</span>
           ) : (
             <>
-              <ShoppingBag className="h-4 w-4 text-gold-500" aria-hidden="true" />
+              <ShoppingBag className="h-4 w-4 text-[#0E0F11]" aria-hidden="true" />
               <span>أضف للسلة</span>
             </>
           )}

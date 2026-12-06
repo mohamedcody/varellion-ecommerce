@@ -72,6 +72,10 @@ public class Order {
     private BigDecimal totalAmount;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private PaymentMethod paymentMethod = PaymentMethod.CASH_ON_DELIVERY;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 50)
     private OrderStatus orderStatus = OrderStatus.PENDING_CUSTOMER_CONFIRMATION;
 
@@ -81,6 +85,9 @@ public class Order {
 
     @Column(name = "confirmation_deadline")
     private OffsetDateTime confirmationDeadline;
+
+    @Column(name = "shipped_at")
+    private OffsetDateTime shippedAt;
 
     @Column(name = "customer_notes")
     private String customerNotes;
@@ -109,7 +116,7 @@ public class Order {
     }
 
     @Builder
-    public Order(UUID orderId, Long version, String orderNumber, Customer customer, String customerName, String customerPhone, String shippingGovernorate, String shippingCityArea, String shippingDetailedAddress, String currency, BigDecimal subtotal, BigDecimal discountTotal, BigDecimal shippingFee, BigDecimal totalAmount, OrderStatus orderStatus, ShippingFeeStatus shippingFeeStatus, OffsetDateTime confirmationDeadline, String customerNotes, String adminNotes, OffsetDateTime createdAt, OffsetDateTime updatedAt, List<OrderItem> items, List<OrderStatusHistory> statusHistory) {
+    public Order(UUID orderId, Long version, String orderNumber, Customer customer, String customerName, String customerPhone, String shippingGovernorate, String shippingCityArea, String shippingDetailedAddress, String currency, BigDecimal subtotal, BigDecimal discountTotal, BigDecimal shippingFee, BigDecimal totalAmount, PaymentMethod paymentMethod, OrderStatus orderStatus, ShippingFeeStatus shippingFeeStatus, OffsetDateTime confirmationDeadline, OffsetDateTime shippedAt, String customerNotes, String adminNotes, OffsetDateTime createdAt, OffsetDateTime updatedAt, List<OrderItem> items, List<OrderStatusHistory> statusHistory) {
         this.orderId = orderId;
         this.version = version;
         this.orderNumber = orderNumber;
@@ -124,9 +131,11 @@ public class Order {
         this.discountTotal = discountTotal != null ? discountTotal : BigDecimal.ZERO;
         this.shippingFee = shippingFee;
         this.totalAmount = totalAmount;
+        this.paymentMethod = paymentMethod != null ? paymentMethod : PaymentMethod.CASH_ON_DELIVERY;
         this.orderStatus = orderStatus != null ? orderStatus : OrderStatus.PENDING_CUSTOMER_CONFIRMATION;
         this.shippingFeeStatus = shippingFeeStatus != null ? shippingFeeStatus : ShippingFeeStatus.PENDING;
         this.confirmationDeadline = confirmationDeadline;
+        this.shippedAt = shippedAt;
         this.customerNotes = customerNotes;
         this.adminNotes = adminNotes;
         this.createdAt = createdAt;

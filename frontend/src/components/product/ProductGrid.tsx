@@ -24,18 +24,18 @@ export function ProductGrid({
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {Array.from({ length: 4 }).map((_, index) => (
+        {Array.from({ length: 8 }).map((_, index) => (
           <div
             key={index}
-            className="flex flex-col gap-3 rounded-xl border border-border/70 p-4 bg-card"
+            className="flex flex-col gap-3 rounded-2xl border border-white/10 p-4 bg-[#141619]"
           >
-            <Skeleton className="aspect-square w-full rounded-lg" />
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-full" />
+            <Skeleton className="aspect-square w-full rounded-xl bg-[#161920]" />
+            <Skeleton className="h-4 w-1/3 bg-[#161920]" />
+            <Skeleton className="h-6 w-3/4 bg-[#161920]" />
+            <Skeleton className="h-4 w-full bg-[#161920]" />
             <div className="mt-4 flex items-center justify-between">
-              <Skeleton className="h-6 w-24" />
-              <Skeleton className="h-10 w-28 rounded-lg" />
+              <Skeleton className="h-6 w-20 bg-[#161920]" />
+              <Skeleton className="h-9 w-24 rounded-lg bg-[#161920]" />
             </div>
           </div>
         ))}
@@ -45,12 +45,12 @@ export function ProductGrid({
 
   if (products.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 px-4 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted/60 text-muted-foreground mb-4">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 py-16 px-4 text-center bg-[#141619]/50">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#161920] text-[#C5A059] mb-4 border border-white/5">
           <PackageOpen className="h-8 w-8" aria-hidden="true" />
         </div>
-        <h3 className="text-lg font-bold text-foreground mb-1">{emptyTitle}</h3>
-        <p className="text-sm text-muted-foreground max-w-md">{emptyDescription}</p>
+        <h3 className="text-lg font-bold text-white mb-1">{emptyTitle}</h3>
+        <p className="text-xs sm:text-sm text-zinc-400 max-w-md">{emptyDescription}</p>
       </div>
     );
   }

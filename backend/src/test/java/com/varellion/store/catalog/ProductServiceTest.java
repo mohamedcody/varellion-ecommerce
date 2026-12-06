@@ -2,6 +2,7 @@ package com.varellion.store.catalog;
 
 import com.varellion.store.catalog.dto.PagedProductsResponse;
 import com.varellion.store.catalog.dto.ProductDto;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.entity.Category;
 import com.varellion.store.catalog.entity.Product;
 import com.varellion.store.catalog.entity.ProductImage;
@@ -30,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -145,5 +147,68 @@ class ProductServiceTest {
 
         assertThat(bestSellers).hasSize(1);
         assertThat(bestSellers.get(0).sku()).isEqualTo("VAR-W-01");
+    }
+
+    @Test
+    @DisplayName("Should map specifications and return non-null empty list when product specifications are null")
+    void shouldMapSpecificationsSafely() {
+        ProductSpecificationDto spec = new ProductSpecificationDto("اللون", "Color", "فضي", "Silver");
+        testProduct.setSpecifications(List.of(spec));
+
+        ProductDto withSpecs = productService.toDto(testProduct);
+        assertThat(withSpecs.specifications()).containsExactly(spec);
+
+        testProduct.setSpecifications(null);
+        ProductDto withoutSpecs = productService.toDto(testProduct);
+        assertThat(withoutSpecs.specifications()).isNotNull().isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should forward inStock=true filter to repository 4-arg query")
+    void shouldPassInStockTrueFilterToRepository() {
+        Page<Product> productPage = new PageImpl<>(List.of(testProduct));
+        when(productRepository.findFilteredProducts(eq("watches"), eq("كرونوغراف"), eq(Boolean.TRUE), any(Pageable.class)))
+                .thenReturn(productPage);
+
+        PagedProductsResponse response = productService.getProducts("watches", "كرونوغراف", "price-asc", Boolean.TRUE, 0, 10);
+
+        assertThat(response.products()).hasSize(1);
+        assertThat(response.totalElements()).isEqualTo(1L);
+        assertThat(response.products().get(0).sku()).isEqualTo("VAR-W-01");
+        assertThat(response.products().get(0).availableStock()).isEqualTo(12);
+        verify(productRepository).findFilteredProducts(eq("watches"), eq("كرونوغراف"), eq(Boolean.TRUE), any(Pageable.class));
+        verify(productRepository, never()).findFilteredProducts(any(), any(), any(Pageable.class));
+    }
+
+    @Test
+    @DisplayName("Should forward inStock=false filter to repository 4-arg query")
+    void shouldPassInStockFalseFilterToRepository() {
+        Product outOfStockProduct = Product.builder()
+                .productId(UUID.randomUUID())
+                .category(testCategory)
+                .nameAr("ساعة نفدت")
+                .nameEn("Out of Stock Watch")
+                .sku("VAR-W-OUT")
+                .price(new BigDecimal("1850.00"))
+                .costPrice(new BigDecimal("950.00"))
+                .stockQuantity(3)
+                .reservedQuantity(3)
+                .isActive(true)
+                .images(new ArrayList<>())
+                .createdAt(OffsetDateTime.now())
+                .build();
+
+        Page<Product> productPage = new PageImpl<>(List.of(outOfStockProduct));
+        when(productRepository.findFilteredProducts(isNull(), isNull(), eq(Boolean.FALSE), any(Pageable.class)))
+                .thenReturn(productPage);
+
+        PagedProductsResponse response = productService.getProducts(null, null, null, Boolean.FALSE, 0, 10);
+
+        assertThat(response.products()).hasSize(1);
+        assertThat(response.totalElements()).isEqualTo(1L);
+        assertThat(response.products().get(0).sku()).isEqualTo("VAR-W-OUT");
+        assertThat(response.products().get(0).availableStock()).isZero();
+        verify(productRepository).findFilteredProducts(isNull(), isNull(), eq(Boolean.FALSE), any(Pageable.class));
+        verify(productRepository, never()).findFilteredProducts(any(), any(), any(Pageable.class));
     }
 }

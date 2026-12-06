@@ -15,6 +15,7 @@ import {
   User,
   LogOut,
   ShieldCheck,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
@@ -22,9 +23,10 @@ import { cn } from '@/lib/utils';
 interface MobileNavProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenSearch?: () => void;
 }
 
-export function MobileNav({ isOpen, onClose }: MobileNavProps) {
+export function MobileNav({ isOpen, onClose, onOpenSearch }: MobileNavProps) {
   const pathname = usePathname();
   const { user, isAuthenticated, logout } = useAuth();
 
@@ -44,7 +46,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 font-serif font-black text-sm border border-gold-500/40">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 font-cinzel font-black text-sm border border-gold-500/40">
                       {user.username ? user.username.charAt(0).toUpperCase() : 'V'}
                     </div>
                     <div className="min-w-0 text-xs">
@@ -100,6 +102,20 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
               </Link>
             )}
           </div>
+
+          {/* Accessible Mobile Search Trigger (FIND-03) */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenSearch?.();
+            }}
+            className="w-full flex min-h-[44px] items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shadow-2xs"
+            aria-label="البحث عن منتجات VARELLION"
+          >
+            <Search className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+            <span>ابحث عن ساعة يد أو محفظة جلدية…</span>
+          </button>
 
           {/* Main Links */}
           <div className="space-y-1">
@@ -188,7 +204,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
 
         {/* Footer info inside Drawer */}
         <div className="pt-6 border-t border-border text-center text-xs text-muted-foreground">
-          <p className="font-serif font-black tracking-widest text-foreground">VARELLION</p>
+          <p className="font-cinzel font-black tracking-widest text-foreground">VARELLION</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">ساعات فاخرة وجلود طبيعية 100%</p>
         </div>
       </div>

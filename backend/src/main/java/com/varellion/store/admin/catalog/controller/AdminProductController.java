@@ -88,6 +88,18 @@ public class AdminProductController {
     }
 
     /**
+     * Adjusts a product's stock quantity using a relative delta and optimistic version check.
+     */
+    @PatchMapping("/{productId}/stock")
+    public ResponseEntity<ApiResponse<AdminProductDto>> adjustProductStock(
+            @PathVariable UUID productId,
+            @Valid @RequestBody StockAdjustmentRequest request
+    ) {
+        AdminProductDto updated = adminProductService.adjustProductStock(productId, request);
+        return ResponseEntity.ok(ApiResponse.success("تم تعديل المخزون بنجاح", updated));
+    }
+
+    /**
      * Deletes or archives a product. If the product has past orders, it is automatically soft-deleted.
      */
     @DeleteMapping("/{productId}")

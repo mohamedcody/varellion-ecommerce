@@ -1,5 +1,6 @@
 package com.varellion.store.admin.catalog.dto;
 
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -55,7 +56,13 @@ public class UpdateProductRequest {
     @Builder.Default
     private Boolean isActive = true;
 
+    @NotNull(message = "إصدار المنتج (version) مطلوب لمنع تضارب التعديلات")
+    private Long version;
+
     @Valid
     @Builder.Default
     private List<CreateProductRequest.ProductImageInputDto> images = new ArrayList<>();
+
+    @Valid
+    private List<ProductSpecificationDto> specifications;
 }

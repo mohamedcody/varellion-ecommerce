@@ -37,7 +37,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getStatus()).isEqualTo(409);
         assertThat(response.getBody().getError()).isEqualTo("Conflict");
         assertThat(response.getBody().getMessage())
-                .isEqualTo("تم تعديل الطلب بواسطة جلسة أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى");
+                .isEqualTo("تم تعديل البيانات بواسطة مستخدم أو عملية أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى");
         assertThat(response.getBody().getPath()).isEqualTo("/api/orders/VAR-20261109-0001/status");
     }
 
@@ -90,7 +90,7 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().getStatus()).isEqualTo(409);
         assertThat(response.getBody().getError()).isEqualTo("Conflict");
         assertThat(response.getBody().getMessage())
-                .isEqualTo("تم تعديل الطلب بواسطة جلسة أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى");
+                .isEqualTo("تم تعديل البيانات بواسطة مستخدم أو عملية أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى");
         assertThat(response.getBody().getPath()).isEqualTo("/api/orders/VAR-20261109-0001/status");
     }
 }

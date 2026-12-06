@@ -92,10 +92,10 @@ export default function ProfilePage() {
           {/* Top Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-6">
             <div className="text-start space-y-1">
-              <span className="text-xs uppercase tracking-widest text-primary font-bold">
+              <span className="text-xs uppercase tracking-widest text-gold-700 font-bold">
                 حسابك في <span translate="no">VARELLION</span>
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                 الملف الشخصي
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground">
@@ -107,14 +107,14 @@ export default function ProfilePage() {
             <div className="flex items-center gap-2.5">
               <Link
                 href="/track-order"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border/60 bg-card/60 hover:bg-card text-xs font-semibold text-foreground transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border/60 bg-card/60 hover:bg-card text-xs font-semibold text-foreground transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
               >
-                <Package className="h-4 w-4 text-primary" aria-hidden="true" />
+                <Package className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 تتبع طلباتك
               </Link>
               <Link
                 href="/products"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 تسوق الآن

@@ -1,6 +1,7 @@
 package com.varellion.store.order.service;
 
 import com.varellion.store.admin.order.dto.OrderStatusCountDto;
+import com.varellion.store.admin.order.dto.PagedOrdersResponse;
 import com.varellion.store.admin.order.dto.UpdateDeliveryAddressRequest;
 import com.varellion.store.cart.service.CartService;
 import com.varellion.store.catalog.entity.Product;
@@ -10,18 +11,24 @@ import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.common.exception.ResourceNotFoundException;
 import com.varellion.store.customer.entity.Customer;
 import com.varellion.store.customer.service.CustomerService;
+import com.varellion.store.order.dto.ConvertToCodRequest;
 import com.varellion.store.order.dto.CreateOrderRequest;
 import com.varellion.store.order.dto.OrderResponseDto;
+import com.varellion.store.order.entity.InventoryMovement;
+import com.varellion.store.order.entity.InventoryMovementType;
 import com.varellion.store.order.entity.Order;
 import com.varellion.store.order.entity.OrderItem;
 import com.varellion.store.order.entity.OrderStatus;
 import com.varellion.store.order.entity.OrderStatusHistory;
+import com.varellion.store.order.entity.PaymentMethod;
 import com.varellion.store.order.entity.ShippingFeeStatus;
+import com.varellion.store.order.repository.InventoryMovementRepository;
 import com.varellion.store.order.repository.OrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -58,6 +65,9 @@ class OrderServiceTest {
 
     @Mock
     private CartService cartService;
+
+    @Mock
+    private InventoryMovementRepository inventoryMovementRepository;
 
     @InjectMocks
     private OrderService orderService;
@@ -364,6 +374,14 @@ class OrderServiceTest {
 
         assertThat(product.getReservedQuantity()).isEqualTo(0);
         verify(productRepository).save(product);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.RESERVATION_RELEASED);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isZero();
+        assertThat(movementCaptor.getValue().getReservedDelta()).isEqualTo(-2);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(10);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isZero();
     }
 
     @Test
@@ -386,6 +404,14 @@ class OrderServiceTest {
 
         assertThat(product.getReservedQuantity()).isEqualTo(0);
         verify(productRepository).save(product);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.RESERVATION_RELEASED);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isZero();
+        assertThat(movementCaptor.getValue().getReservedDelta()).isEqualTo(-3);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(10);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isZero();
     }
 
     @Test
@@ -409,6 +435,14 @@ class OrderServiceTest {
         assertThat(product.getStockQuantity()).isEqualTo(8);
         assertThat(product.getReservedQuantity()).isEqualTo(0);
         verify(productRepository).save(product);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.SHIPMENT_DEDUCTED);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isEqualTo(-2);
+        assertThat(movementCaptor.getValue().getReservedDelta()).isEqualTo(-2);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(8);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isZero();
     }
 
     @Test
@@ -451,7 +485,7 @@ class OrderServiceTest {
     }
 
     @Test
-    @DisplayName("updateOrderStatus: Throws BusinessException (400) when transitioning from terminal state DELIVERED")
+    @DisplayName("updateOrderStatus: Throws BusinessException (400) when transitioning from DELIVERED to CANCELLED")
     void updateOrderStatus_ThrowsBusinessException_WhenTerminalState() {
         sampleOrder.setOrderStatus(OrderStatus.DELIVERED);
         when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
@@ -461,6 +495,73 @@ class OrderServiceTest {
                 "VAR-20261028-0001",
                 OrderStatus.CANCELLED,
                 "Cannot cancel delivered order",
+                100L
+        ))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("لا يمكن تحويل حالة الطلب");
+
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    @DisplayName("updateOrderStatus: Allows RETURNED from DELIVERED and records history without mutating stock (FSM-01)")
+    void updateOrderStatus_AllowsReturnFromDelivered_RecordsHistoryWithoutMutatingStock() {
+        sampleOrder.setOrderStatus(OrderStatus.DELIVERED);
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderResponseDto dto = orderService.updateOrderStatus(
+                "VAR-20261028-0001",
+                OrderStatus.RETURNED,
+                "14-day customer return",
+                100L
+        );
+
+        assertThat(dto.getOrderStatus()).isEqualTo(OrderStatus.RETURNED);
+        assertThat(dto.getStatusHistory()).anyMatch(h ->
+                "DELIVERED".equals(h.getPreviousStatus())
+                        && "RETURNED".equals(h.getNewStatus())
+                        && "14-day customer return".equals(h.getReason())
+        );
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    @DisplayName("updateOrderStatus: Allows EXCHANGED from DELIVERED and records history without mutating stock (FSM-01)")
+    void updateOrderStatus_AllowsExchangeFromDelivered_RecordsHistoryWithoutMutatingStock() {
+        sampleOrder.setOrderStatus(OrderStatus.DELIVERED);
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderResponseDto dto = orderService.updateOrderStatus(
+                "VAR-20261028-0001",
+                OrderStatus.EXCHANGED,
+                "14-day customer exchange",
+                100L
+        );
+
+        assertThat(dto.getOrderStatus()).isEqualTo(OrderStatus.EXCHANGED);
+        assertThat(dto.getStatusHistory()).anyMatch(h ->
+                "DELIVERED".equals(h.getPreviousStatus())
+                        && "EXCHANGED".equals(h.getNewStatus())
+                        && "14-day customer exchange".equals(h.getReason())
+        );
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
+    @DisplayName("updateOrderStatus: Throws BusinessException (400) when transitioning from RETURNED")
+    void updateOrderStatus_ThrowsBusinessException_WhenTransitioningFromReturned() {
+        sampleOrder.setOrderStatus(OrderStatus.RETURNED);
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+
+        assertThatThrownBy(() -> orderService.updateOrderStatus(
+                "VAR-20261028-0001",
+                OrderStatus.EXCHANGED,
+                "Cannot transition out of RETURNED",
                 100L
         ))
                 .isInstanceOf(BusinessException.class)
@@ -696,14 +797,16 @@ class OrderServiceTest {
                 .thenReturn(sampleCustomer);
         when(productRepository.findByIdForUpdate(prodId))
                 .thenReturn(Optional.of(mockProduct));
-        when(orderRepository.existsByOrderNumberIgnoreCase(any()))
-                .thenReturn(false);
+        when(orderRepository.getNextOrderNumberSequence())
+                .thenReturn(1000L);
         when(orderRepository.save(any(Order.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         OrderResponseDto response = orderService.createOrder("test@varellion.com", request);
 
         assertThat(response).isNotNull();
+        assertThat(response.getOrderNumber()).matches("^VAR-\\d{8}-1000$");
+        verify(orderRepository, never()).existsByOrderNumberIgnoreCase(any());
         assertThat(response.getCustomerName()).isEqualTo("أحمد محمود");
         assertThat(response.getCustomerPhone()).isEqualTo("01012345678");
         assertThat(response.getSubtotal()).isEqualByComparingTo(new BigDecimal("2000.00"));
@@ -714,6 +817,14 @@ class OrderServiceTest {
 
         // Verify inventory reservation incremented (0 + 2 = 2)
         assertThat(mockProduct.getReservedQuantity()).isEqualTo(2);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.RESERVATION_CREATED);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isZero();
+        assertThat(movementCaptor.getValue().getReservedDelta()).isEqualTo(2);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(10);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isEqualTo(2);
 
         // Verify cart clearance was invoked
         org.mockito.Mockito.verify(cartService).clearCart("test@varellion.com");
@@ -804,8 +915,8 @@ class OrderServiceTest {
     }
 
     @Test
-    @DisplayName("createOrder: Preserves non-COD payment method in DTO and admin notes")
-    void createOrder_PaymentMethodCard_ReflectedInDtoAndAdminNotes() {
+    @DisplayName("createOrder: Persists non-COD payment method on Order entity without writing to adminNotes")
+    void createOrder_PaymentMethodCard_PersistedOnEntityAndAdminNotesNull() {
         UUID prodId = UUID.randomUUID();
         Product mockProduct = Product.builder()
                 .productId(prodId)
@@ -831,16 +942,208 @@ class OrderServiceTest {
                 .thenReturn(sampleCustomer);
         when(productRepository.findByIdForUpdate(prodId))
                 .thenReturn(Optional.of(mockProduct));
+        when(orderRepository.getNextOrderNumberSequence())
+                .thenReturn(1001L);
+        final Order[] capturedOrder = new Order[1];
         when(orderRepository.save(any(Order.class)))
                 .thenAnswer(invocation -> {
                     Order o = invocation.getArgument(0);
                     o.setOrderId(UUID.randomUUID());
+                    capturedOrder[0] = o;
                     return o;
                 });
 
         OrderResponseDto dto = orderService.createOrder("test@varellion.com", request);
 
         assertThat(dto.getPaymentMethod()).isEqualTo("CARD");
+        assertThat(capturedOrder[0].getPaymentMethod()).isEqualTo(PaymentMethod.CARD);
+        assertThat(capturedOrder[0].getAdminNotes()).isNull();
+    }
+
+    @Test
+    @DisplayName("createOrder: Supports INSTAPAY and VODAFONE_CASH, defaults null/blank to CASH_ON_DELIVERY, and rejects UNKNOWN/invalid")
+    void createOrder_PaymentMethodValidationAndDefaults() {
+        UUID prodId = UUID.randomUUID();
+        Product mockProduct = Product.builder()
+                .productId(prodId)
+                .nameAr("ساعة يد كلاسيك")
+                .sku("VAR-CLK-01")
+                .price(BigDecimal.valueOf(1500))
+                .stockQuantity(20)
+                .reservedQuantity(0)
+                .isActive(true)
+                .build();
+
+        when(customerService.getOrCreateCustomerForUser("test@varellion.com", "أحمد محمود"))
+                .thenReturn(sampleCustomer);
+        when(productRepository.findByIdForUpdate(prodId))
+                .thenReturn(Optional.of(mockProduct));
+        when(orderRepository.getNextOrderNumberSequence())
+                .thenReturn(1002L, 1003L, 1004L);
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (String method : List.of("INSTAPAY", "VODAFONE_CASH")) {
+            CreateOrderRequest req = CreateOrderRequest.builder()
+                    .customerName("أحمد محمود")
+                    .customerPhone("01012345678")
+                    .shippingGovernorate("القاهرة")
+                    .shippingCityArea("المعادي")
+                    .shippingDetailedAddress("شارع 9")
+                    .paymentMethod(method)
+                    .items(List.of(new CreateOrderRequest.CreateOrderItemRequest(prodId, 1)))
+                    .build();
+
+            OrderResponseDto dto = orderService.createOrder("test@varellion.com", req);
+            assertThat(dto.getPaymentMethod()).isEqualTo(method);
+        }
+
+        CreateOrderRequest blankReq = CreateOrderRequest.builder()
+                .customerName("أحمد محمود")
+                .customerPhone("01012345678")
+                .shippingGovernorate("القاهرة")
+                .shippingCityArea("المعادي")
+                .shippingDetailedAddress("شارع 9")
+                .paymentMethod("   ")
+                .items(List.of(new CreateOrderRequest.CreateOrderItemRequest(prodId, 1)))
+                .build();
+        assertThat(orderService.createOrder("test@varellion.com", blankReq).getPaymentMethod())
+                .isEqualTo("CASH_ON_DELIVERY");
+
+        for (String invalidMethod : List.of("UNKNOWN", "ONLINE_CARD", "CRYPTO")) {
+            CreateOrderRequest badReq = CreateOrderRequest.builder()
+                    .customerName("أحمد محمود")
+                    .customerPhone("01012345678")
+                    .shippingGovernorate("القاهرة")
+                    .shippingCityArea("المعادي")
+                    .shippingDetailedAddress("شارع 9")
+                    .paymentMethod(invalidMethod)
+                    .items(List.of(new CreateOrderRequest.CreateOrderItemRequest(prodId, 1)))
+                    .build();
+
+            assertThatThrownBy(() -> orderService.createOrder("test@varellion.com", badReq))
+                    .isInstanceOf(BusinessException.class);
+        }
+    }
+
+    @Test
+    @DisplayName("mapToDto: Maps null or UNKNOWN paymentMethod to UNKNOWN without fabricating CASH_ON_DELIVERY")
+    void mapToDto_MapsNullAndUnknownPaymentMethodHonestly() {
+        sampleOrder.setPaymentMethod(null);
+        assertThat(orderService.mapToDto(sampleOrder).getPaymentMethod()).isEqualTo("UNKNOWN");
+
+        sampleOrder.setPaymentMethod(PaymentMethod.UNKNOWN);
+        assertThat(orderService.mapToDto(sampleOrder).getPaymentMethod()).isEqualTo("UNKNOWN");
+    }
+
+    @Test
+    @DisplayName("updateOrderStatus: Sets shippedAt on SHIPPED, preserves it on DELIVERED, and backfills null shippedAt on DELIVERED")
+    void updateOrderStatus_SetsAndPreservesShippedAt() {
+        sampleOrder.setOrderStatus(OrderStatus.CONFIRMED);
+        sampleOrder.setShippedAt(null);
+        Product product = sampleOrder.getItems().get(0).getProduct();
+        product.setStockQuantity(10);
+        product.setReservedQuantity(1);
+
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+        when(productRepository.findByIdForUpdate(product.getProductId()))
+                .thenReturn(Optional.of(product));
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        orderService.updateOrderStatus("VAR-20261028-0001", OrderStatus.SHIPPED, "Dispatched");
+        OffsetDateTime firstShippedAt = sampleOrder.getShippedAt();
+        assertThat(firstShippedAt).isNotNull();
+
+        orderService.updateOrderStatus("VAR-20261028-0001", OrderStatus.DELIVERED, "Delivered");
+        assertThat(sampleOrder.getShippedAt()).isEqualTo(firstShippedAt);
+
+        // Legacy SHIPPED row with null shippedAt gets populated on DELIVERED
+        sampleOrder.setOrderStatus(OrderStatus.SHIPPED);
+        sampleOrder.setShippedAt(null);
+        orderService.updateOrderStatus("VAR-20261028-0001", OrderStatus.DELIVERED, "Delivered legacy");
+        assertThat(sampleOrder.getShippedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("convertToCashOnDelivery: Converts CARD to CASH_ON_DELIVERY, checks idempotency on enum and UNKNOWN+notes only")
+    void convertToCashOnDelivery_UpdatesEnumAndEnforcesScopedIdempotency() {
+        sampleOrder.setOrderStatus(OrderStatus.PENDING_CUSTOMER_CONFIRMATION);
+        sampleOrder.setPaymentMethod(PaymentMethod.CARD);
+        sampleOrder.setAdminNotes("legacy note mentioning CASH_ON_DELIVERY");
+
+        when(customerService.getOrCreateCustomerForUser("user@varellion.com"))
+                .thenReturn(sampleCustomer);
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ConvertToCodRequest req = ConvertToCodRequest.builder()
+                .orderNumber("VAR-20261028-0001")
+                .build();
+
+        // CARD order with legacy note must still convert because paymentMethod != UNKNOWN
+        OrderResponseDto converted = orderService.convertToCashOnDelivery("user@varellion.com", req);
+        assertThat(converted.getPaymentMethod()).isEqualTo("CASH_ON_DELIVERY");
+        assertThat(sampleOrder.getPaymentMethod()).isEqualTo(PaymentMethod.CASH_ON_DELIVERY);
+        verify(orderRepository, times(1)).save(sampleOrder);
+
+        // Second call when paymentMethod == CASH_ON_DELIVERY is an idempotent no-op
+        int historyCountAfterFirst = sampleOrder.getStatusHistory().size();
+        OrderResponseDto idempotent = orderService.convertToCashOnDelivery("user@varellion.com", req);
+        assertThat(idempotent.getPaymentMethod()).isEqualTo("CASH_ON_DELIVERY");
+        assertThat(sampleOrder.getStatusHistory()).hasSize(historyCountAfterFirst);
+        verify(orderRepository, times(1)).save(sampleOrder);
+
+        // Legacy UNKNOWN order with CASH_ON_DELIVERY in adminNotes heals enum without duplicating history
+        sampleOrder.setPaymentMethod(PaymentMethod.UNKNOWN);
+        sampleOrder.setAdminNotes("طريقة الدفع: CASH_ON_DELIVERY");
+        OrderResponseDto healed = orderService.convertToCashOnDelivery("user@varellion.com", req);
+        assertThat(healed.getPaymentMethod()).isEqualTo("CASH_ON_DELIVERY");
+        assertThat(sampleOrder.getPaymentMethod()).isEqualTo(PaymentMethod.CASH_ON_DELIVERY);
+        assertThat(sampleOrder.getStatusHistory()).hasSize(historyCountAfterFirst);
+    }
+
+    @Test
+    @DisplayName("convertToCashOnDelivery: Authenticated caller cannot convert an unlinked order without matching phone")
+    void convertToCashOnDelivery_AuthenticatedCallerRequiresPhoneWhenOrderCustomerUnlinked() {
+        sampleOrder.setOrderStatus(OrderStatus.PENDING_CUSTOMER_CONFIRMATION);
+        sampleOrder.setPaymentMethod(PaymentMethod.CARD);
+        sampleOrder.setCustomer(null);
+        sampleOrder.setCustomerPhone("01012345678");
+
+        when(customerService.getOrCreateCustomerForUser("other@varellion.com"))
+                .thenReturn(sampleCustomer);
+        when(orderRepository.findByOrderNumberWithDetails("VAR-20261028-0001"))
+                .thenReturn(Optional.of(sampleOrder));
+
+        ConvertToCodRequest missingPhoneReq = ConvertToCodRequest.builder()
+                .orderNumber("VAR-20261028-0001")
+                .build();
+
+        assertThatThrownBy(() -> orderService.convertToCashOnDelivery("other@varellion.com", missingPhoneReq))
+                .isInstanceOf(BusinessException.class);
+
+        ConvertToCodRequest wrongPhoneReq = ConvertToCodRequest.builder()
+                .orderNumber("VAR-20261028-0001")
+                .phone("01099998888")
+                .build();
+
+        assertThatThrownBy(() -> orderService.convertToCashOnDelivery("other@varellion.com", wrongPhoneReq))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(orderRepository, never()).save(any());
+
+        // Matching phone still succeeds
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+        ConvertToCodRequest matchingPhoneReq = ConvertToCodRequest.builder()
+                .orderNumber("VAR-20261028-0001")
+                .phone("01012345678")
+                .build();
+        OrderResponseDto converted = orderService.convertToCashOnDelivery("other@varellion.com", matchingPhoneReq);
+        assertThat(converted.getPaymentMethod()).isEqualTo("CASH_ON_DELIVERY");
+        verify(orderRepository, times(1)).save(sampleOrder);
     }
 
     @Test
@@ -921,6 +1224,28 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.updateOrderDeliveryAddress("VAR-20261109-0001", req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("لا يمكن تعديل عنوان الشحن لطلب في حالة");
+    }
+
+    @Test
+    @DisplayName("updateOrderDeliveryAddress: Throws BusinessException when order is RETURNED or EXCHANGED (FSM-01)")
+    void updateOrderDeliveryAddress_RejectsWhenReturnedOrExchanged() {
+        UpdateDeliveryAddressRequest req = UpdateDeliveryAddressRequest.builder()
+                .shippingGovernorate("الإسكندرية")
+                .shippingCityArea("سموحة")
+                .shippingDetailedAddress("شارع فوزي معاذ")
+                .build();
+
+        for (OrderStatus terminalPostDelivery : List.of(OrderStatus.RETURNED, OrderStatus.EXCHANGED)) {
+            sampleOrder.setOrderStatus(terminalPostDelivery);
+            when(orderRepository.findByOrderNumberWithDetails("VAR-20261109-0001"))
+                    .thenReturn(Optional.of(sampleOrder));
+
+            assertThatThrownBy(() -> orderService.updateOrderDeliveryAddress("VAR-20261109-0001", req))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("لا يمكن تعديل عنوان الشحن لطلب في حالة");
+        }
+
+        verify(orderRepository, never()).save(any(Order.class));
     }
 
     @Test
@@ -1156,5 +1481,80 @@ class OrderServiceTest {
 
         verify(productRepository, never()).save(any(Product.class));
         verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    @DisplayName("DB-04: Generates 5+ digit order numbers cleanly without truncation when sequence reaches >= 10000")
+    void createOrder_FiveDigitSequence_FormatsWithoutTruncation() {
+        UUID prodId = UUID.randomUUID();
+        Product mockProduct = Product.builder()
+                .productId(prodId)
+                .nameAr("سوار فاخر")
+                .nameEn("Luxury Bracelet")
+                .sku("VAR-BRC-10005")
+                .price(new BigDecimal("1200.00"))
+                .costPrice(new BigDecimal("700.00"))
+                .stockQuantity(10)
+                .reservedQuantity(0)
+                .isActive(true)
+                .images(new ArrayList<>())
+                .build();
+
+        CreateOrderRequest request = CreateOrderRequest.builder()
+                .customerName("أحمد محمود")
+                .customerPhone("01012345678")
+                .shippingGovernorate("القاهرة")
+                .shippingCityArea("المعادي")
+                .shippingDetailedAddress("شارع 9")
+                .paymentMethod("CASH_ON_DELIVERY")
+                .items(List.of(new CreateOrderRequest.CreateOrderItemRequest(prodId, 1)))
+                .build();
+
+        when(customerService.getOrCreateCustomerForUser("test@varellion.com", "أحمد محمود"))
+                .thenReturn(sampleCustomer);
+        when(productRepository.findByIdForUpdate(prodId))
+                .thenReturn(Optional.of(mockProduct));
+        when(orderRepository.getNextOrderNumberSequence())
+                .thenReturn(10005L);
+        when(orderRepository.save(any(Order.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        OrderResponseDto response = orderService.createOrder("test@varellion.com", request);
+
+        assertThat(response.getOrderNumber()).matches("^VAR-\\d{8}-10005$");
+        verify(orderRepository, never()).existsByOrderNumberIgnoreCase(any());
+    }
+
+    @Test
+    @DisplayName("PERF-01: getAdminOrders prefetches items/products and statusHistory for page order IDs")
+    void getAdminOrders_PrefetchesItemsAndStatusHistory_WhenPageNonEmpty() {
+        Page<Order> page = new PageImpl<>(List.of(sampleOrder), PageRequest.of(0, 10), 1);
+        when(orderRepository.findAdminOrders(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(page);
+        when(orderRepository.findByOrderIdInWithItemsAndProducts(List.of(sampleOrder.getOrderId())))
+                .thenReturn(List.of(sampleOrder));
+        when(orderRepository.findByOrderIdInWithStatusHistory(List.of(sampleOrder.getOrderId())))
+                .thenReturn(List.of(sampleOrder));
+
+        PagedOrdersResponse response = orderService.getAdminOrders(0, 10, null, null);
+
+        assertThat(response.orders()).hasSize(1);
+        assertThat(response.orders().get(0).getOrderNumber()).isEqualTo("VAR-20261028-0001");
+        assertThat(response.orders().get(0).getItems()).hasSize(1);
+        verify(orderRepository).findByOrderIdInWithItemsAndProducts(List.of(sampleOrder.getOrderId()));
+        verify(orderRepository).findByOrderIdInWithStatusHistory(List.of(sampleOrder.getOrderId()));
+    }
+
+    @Test
+    @DisplayName("PERF-01: getAdminOrders skips prefetch queries when page is empty")
+    void getAdminOrders_SkipsPrefetch_WhenPageEmpty() {
+        when(orderRepository.findAdminOrders(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(Page.empty(PageRequest.of(0, 10)));
+
+        PagedOrdersResponse response = orderService.getAdminOrders(0, 10, null, null);
+
+        assertThat(response.orders()).isEmpty();
+        verify(orderRepository, never()).findByOrderIdInWithItemsAndProducts(any());
+        verify(orderRepository, never()).findByOrderIdInWithStatusHistory(any());
     }
 }

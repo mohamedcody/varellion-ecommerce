@@ -3,7 +3,9 @@ package com.varellion.store.admin.catalog.service;
 import com.varellion.store.admin.catalog.dto.AdminProductDto;
 import com.varellion.store.admin.catalog.dto.CreateProductRequest;
 import com.varellion.store.admin.catalog.dto.PagedAdminProductsResponse;
+import com.varellion.store.admin.catalog.dto.StockAdjustmentRequest;
 import com.varellion.store.admin.catalog.dto.UpdateProductRequest;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.entity.Category;
 import com.varellion.store.catalog.entity.Product;
 import com.varellion.store.catalog.entity.ProductImage;
@@ -11,6 +13,9 @@ import com.varellion.store.catalog.repository.CategoryRepository;
 import com.varellion.store.catalog.repository.ProductRepository;
 import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.common.exception.ResourceNotFoundException;
+import com.varellion.store.order.entity.InventoryMovement;
+import com.varellion.store.order.entity.InventoryMovementType;
+import com.varellion.store.order.repository.InventoryMovementRepository;
 import com.varellion.store.order.repository.OrderItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +29,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -49,6 +55,9 @@ class AdminProductServiceTest {
     @Mock
     private OrderItemRepository orderItemRepository;
 
+    @Mock
+    private InventoryMovementRepository inventoryMovementRepository;
+
     @InjectMocks
     private AdminProductService adminProductService;
 
@@ -72,6 +81,7 @@ class AdminProductServiceTest {
 
         sampleProduct = Product.builder()
                 .productId(productId)
+                .version(0L)
                 .category(sampleCategory)
                 .nameAr("ساعة ملكية فاخرة")
                 .nameEn("Royal Luxury Watch")
@@ -123,6 +133,7 @@ class AdminProductServiceTest {
 
         assertThat(dto).isNotNull();
         assertThat(dto.getProductId()).isEqualTo(productId);
+        assertThat(dto.getVersion()).isEqualTo(0L);
         assertThat(dto.getCategoryNameAr()).isEqualTo("ساعات يد");
     }
 
@@ -164,6 +175,13 @@ class AdminProductServiceTest {
         assertThat(created).isNotNull();
         assertThat(created.getSku()).isEqualTo("VAR-NEW-001");
         assertThat(created.getImages()).hasSize(1);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.ADMIN_ADJUSTMENT);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isEqualTo(15);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(15);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isZero();
     }
 
     @Test
@@ -229,17 +247,24 @@ class AdminProductServiceTest {
                 .price(new BigDecimal("5500.00"))
                 .stockQuantity(15)
                 .isActive(true)
+                .version(0L)
                 .images(null) // null should preserve existing images
                 .build();
 
         when(productRepository.findByIdWithDetailsAdmin(productId)).thenReturn(Optional.of(sampleProduct));
-        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         AdminProductDto updated = adminProductService.updateProduct(productId, request);
 
         assertThat(updated).isNotNull();
         assertThat(updated.getPrice()).isEqualByComparingTo("5500.00");
         assertThat(updated.getImages()).hasSize(1);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.ADMIN_ADJUSTMENT);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isEqualTo(5);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(15);
     }
 
     @Test
@@ -251,6 +276,7 @@ class AdminProductServiceTest {
                 .price(new BigDecimal("5000.00"))
                 .stockQuantity(1) // reserved is 2
                 .isActive(true)
+                .version(0L)
                 .nameAr("ساعة")
                 .nameEn("Watch")
                 .build();
@@ -269,6 +295,7 @@ class AdminProductServiceTest {
         UpdateProductRequest request = UpdateProductRequest.builder()
                 .categoryId(categoryId)
                 .sku("VAR-WAT-EXISTING")
+                .version(0L)
                 .build();
 
         when(productRepository.findByIdWithDetailsAdmin(productId)).thenReturn(Optional.of(sampleProduct));
@@ -281,10 +308,172 @@ class AdminProductServiceTest {
     }
 
     @Test
+    @DisplayName("updateProduct: Throws ObjectOptimisticLockingFailureException when client version is stale")
+    void updateProduct_StaleVersion_ThrowsOptimisticLock() {
+        sampleProduct.setVersion(2L);
+        UpdateProductRequest request = UpdateProductRequest.builder()
+                .categoryId(categoryId)
+                .nameAr("ساعة محدثة")
+                .nameEn("Updated Watch")
+                .sku("VAR-WAT-001")
+                .price(new BigDecimal("5500.00"))
+                .costPrice(new BigDecimal("2500.00"))
+                .stockQuantity(15)
+                .isActive(true)
+                .version(1L)
+                .build();
+
+        when(productRepository.findByIdWithDetailsAdmin(productId)).thenReturn(Optional.of(sampleProduct));
+
+        assertThatThrownBy(() -> adminProductService.updateProduct(productId, request))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Positive delta updates stockQuantity and preserves reservedQuantity")
+    void adjustProductStock_PositiveDelta_Success() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(5)
+                .expectedVersion(0L)
+                .reason("استلام شحنة جديدة")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminProductDto result = adminProductService.adjustProductStock(productId, request);
+
+        assertThat(result.getStockQuantity()).isEqualTo(15);
+        assertThat(result.getReservedQuantity()).isEqualTo(2);
+        assertThat(result.getAvailableStock()).isEqualTo(13);
+        verify(productRepository).saveAndFlush(sampleProduct);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.ADMIN_ADJUSTMENT);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isEqualTo(5);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(15);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isEqualTo(2);
+        assertThat(movementCaptor.getValue().getReason()).isEqualTo("استلام شحنة جديدة");
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Negative delta decreases stockQuantity when remaining >= reservedQuantity")
+    void adjustProductStock_NegativeDelta_Success() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(-3)
+                .expectedVersion(0L)
+                .reason("تالف بالمخزن")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminProductDto result = adminProductService.adjustProductStock(productId, request);
+
+        assertThat(result.getStockQuantity()).isEqualTo(7);
+        assertThat(result.getReservedQuantity()).isEqualTo(2);
+        assertThat(result.getAvailableStock()).isEqualTo(5);
+
+        ArgumentCaptor<InventoryMovement> movementCaptor = ArgumentCaptor.forClass(InventoryMovement.class);
+        verify(inventoryMovementRepository).save(movementCaptor.capture());
+        assertThat(movementCaptor.getValue().getMovementType()).isEqualTo(InventoryMovementType.ADMIN_ADJUSTMENT);
+        assertThat(movementCaptor.getValue().getQuantityDelta()).isEqualTo(-3);
+        assertThat(movementCaptor.getValue().getStockAfter()).isEqualTo(7);
+        assertThat(movementCaptor.getValue().getReservedAfter()).isEqualTo(2);
+        assertThat(movementCaptor.getValue().getReason()).isEqualTo("تالف بالمخزن");
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Throws ObjectOptimisticLockingFailureException when expectedVersion is stale")
+    void adjustProductStock_StaleVersion_ThrowsOptimisticLock() {
+        sampleProduct.setVersion(3L);
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(4)
+                .expectedVersion(2L)
+                .reason("جرد دوري")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(sampleProduct));
+
+        assertThatThrownBy(() -> adminProductService.adjustProductStock(productId, request))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Throws BusinessException 400 when delta is zero")
+    void adjustProductStock_ZeroDelta_ThrowsBadRequest() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(0)
+                .expectedVersion(0L)
+                .reason("تعديل صفر")
+                .build();
+
+        assertThatThrownBy(() -> adminProductService.adjustProductStock(productId, request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST);
+        verify(productRepository, never()).findByIdForUpdate(any());
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Throws BusinessException 400 when resulting stock is negative")
+    void adjustProductStock_BelowZero_ThrowsBadRequest() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(-15)
+                .expectedVersion(0L)
+                .reason("خصم زائد")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(sampleProduct));
+
+        assertThatThrownBy(() -> adminProductService.adjustProductStock(productId, request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST)
+                .hasMessageContaining("أقل من الصفر");
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Throws BusinessException 400 when resulting stock is less than reservedQuantity")
+    void adjustProductStock_BelowReserved_ThrowsBadRequest() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(-9) // 10 - 9 = 1 < reserved (2)
+                .expectedVersion(0L)
+                .reason("خصم مخزون")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.of(sampleProduct));
+
+        assertThatThrownBy(() -> adminProductService.adjustProductStock(productId, request))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST)
+                .hasMessageContaining("الكمية المحجوزة");
+        verify(productRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("adjustProductStock: Throws ResourceNotFoundException when product does not exist")
+    void adjustProductStock_ProductNotFound_ThrowsResourceNotFound() {
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(5)
+                .expectedVersion(0L)
+                .reason("إضافة")
+                .build();
+
+        when(productRepository.findByIdForUpdate(productId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adminProductService.adjustProductStock(productId, request))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("المنتج المطلوب غير موجود");
+    }
+
+    @Test
     @DisplayName("toggleProductStatus: Successfully toggles status to false and true")
     void toggleProductStatus_Success() {
         when(productRepository.findById(productId)).thenReturn(Optional.of(sampleProduct));
-        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         AdminProductDto deactivated = adminProductService.toggleProductStatus(productId, false);
         assertThat(deactivated.getIsActive()).isFalse();
@@ -315,7 +504,7 @@ class AdminProductServiceTest {
 
         assertThat(message).contains("تم حذف المنتج نهائياً بنجاح");
         verify(productRepository).delete(sampleProduct);
-        verify(productRepository, never()).save(any());
+        verify(productRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -328,7 +517,77 @@ class AdminProductServiceTest {
 
         assertThat(message).contains("تم أرشفة المنتج بنجاح وإلغاء تفعيله");
         assertThat(sampleProduct.getIsActive()).isFalse();
-        verify(productRepository).save(sampleProduct);
+        verify(productRepository).saveAndFlush(sampleProduct);
         verify(productRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("createProduct: Sanitizes and persists specifications, defaulting to empty list when null")
+    void createProduct_MapsSpecifications() {
+        ProductSpecificationDto rawSpec = new ProductSpecificationDto(" اللون ", " Color ", " أسود ", " Black ");
+        CreateProductRequest request = CreateProductRequest.builder()
+                .categoryId(categoryId)
+                .nameAr("ساعة كلاسيك")
+                .nameEn("Classic Watch")
+                .sku("VAR-SPEC-001")
+                .price(new BigDecimal("1900.00"))
+                .costPrice(new BigDecimal("900.00"))
+                .stockQuantity(0)
+                .isActive(true)
+                .specifications(List.of(rawSpec))
+                .build();
+
+        when(productRepository.existsBySkuIgnoreCase("VAR-SPEC-001")).thenReturn(false);
+        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(sampleCategory));
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminProductDto created = adminProductService.createProduct(request);
+
+        assertThat(created.getSpecifications()).containsExactly(
+                new ProductSpecificationDto("اللون", "Color", "أسود", "Black")
+        );
+    }
+
+    @Test
+    @DisplayName("updateProduct: Preserves specifications when null and replaces when provided")
+    void updateProduct_SpecificationsBehavior() {
+        ProductSpecificationDto existingSpec = new ProductSpecificationDto("اللون", "Color", "أزرق", "Blue");
+        sampleProduct.setSpecifications(new ArrayList<>(List.of(existingSpec)));
+
+        UpdateProductRequest preserveRequest = UpdateProductRequest.builder()
+                .categoryId(categoryId)
+                .nameAr("ساعة محدثة")
+                .nameEn("Updated Watch")
+                .sku("VAR-WAT-001")
+                .price(new BigDecimal("5000.00"))
+                .costPrice(new BigDecimal("2500.00"))
+                .stockQuantity(10)
+                .isActive(true)
+                .version(0L)
+                .specifications(null)
+                .build();
+
+        when(productRepository.findByIdWithDetailsAdmin(productId)).thenReturn(Optional.of(sampleProduct));
+        when(productRepository.saveAndFlush(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminProductDto preserved = adminProductService.updateProduct(productId, preserveRequest);
+        assertThat(preserved.getSpecifications()).containsExactly(existingSpec);
+
+        ProductSpecificationDto updatedSpec = new ProductSpecificationDto("الفحص", "Inspection", "معاينة قبل الاستلام", "Inspection on delivery");
+        UpdateProductRequest replaceRequest = UpdateProductRequest.builder()
+                .categoryId(categoryId)
+                .nameAr("ساعة محدثة")
+                .nameEn("Updated Watch")
+                .sku("VAR-WAT-001")
+                .price(new BigDecimal("5000.00"))
+                .costPrice(new BigDecimal("2500.00"))
+                .stockQuantity(10)
+                .isActive(true)
+                .version(0L)
+                .specifications(List.of(updatedSpec))
+                .build();
+
+        AdminProductDto replaced = adminProductService.updateProduct(productId, replaceRequest);
+        assertThat(replaced.getSpecifications()).containsExactly(updatedSpec);
     }
 }

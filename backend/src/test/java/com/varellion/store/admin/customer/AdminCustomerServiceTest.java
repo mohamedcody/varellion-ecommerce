@@ -98,7 +98,7 @@ class AdminCustomerServiceTest {
         List<Object[]> statsRows = List.<Object[]>of(
                 new Object[]{customerId, 4L, new BigDecimal("8500.00")}
         );
-        when(orderRepository.aggregateCustomerOrderStats()).thenReturn(statsRows);
+        when(orderRepository.aggregateCustomerOrderStats(List.of(customerId))).thenReturn(statsRows);
 
         PagedAdminCustomersResponse response = adminCustomerService.getAdminCustomers(0, 10, "محمود");
 
@@ -108,6 +108,21 @@ class AdminCustomerServiceTest {
         assertThat(response.getCustomers().get(0).getEmail()).isEqualTo("mahmoud@example.com");
         assertThat(response.getCustomers().get(0).getTotalOrders()).isEqualTo(4L);
         assertThat(response.getCustomers().get(0).getTotalSpent()).isEqualByComparingTo("8500.00");
+        verify(orderRepository).aggregateCustomerOrderStats(List.of(customerId));
+    }
+
+    @Test
+    @DisplayName("getAdminCustomers: Skips aggregateCustomerOrderStats query when customer page is empty")
+    void getAdminCustomers_EmptyPage_SkipsOrderStatsQuery() {
+        when(customerRepository.findAdminCustomers(isNull(), any(Pageable.class))).thenReturn(Page.empty());
+
+        PagedAdminCustomersResponse response = adminCustomerService.getAdminCustomers(0, 20, null);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getCustomers()).isEmpty();
+        assertThat(response.getTotalElements()).isZero();
+        verify(orderRepository, never()).aggregateCustomerOrderStats(any());
+        verify(userRepository, never()).findAllById(any());
     }
 
     @Test

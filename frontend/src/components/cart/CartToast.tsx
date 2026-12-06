@@ -1,12 +1,18 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { CheckCircle2, ShoppingBag, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export function CartToast() {
+  const pathname = usePathname();
   const { toastMessage, clearToast, openCart } = useCart();
+
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
 
   if (!toastMessage) {
     return <div role="status" aria-live="polite" className="sr-only" />;
@@ -16,7 +22,7 @@ export function CartToast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border border-primary/30 bg-background/95 backdrop-blur-md shadow-2xl text-foreground max-w-md w-[calc(100%-2rem)] animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border border-primary/30 bg-background/95 backdrop-blur-md shadow-2xl text-foreground max-w-md w-[calc(100%-2rem)] animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
       <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" aria-hidden="true" />
 

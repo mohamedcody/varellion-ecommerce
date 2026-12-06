@@ -37,8 +37,8 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
     sku: 'VAR-W-SOV-01',
     nameAr: 'ساعة فارليون سوفرين جولد الفاخرة',
     nameEn: 'VARELLION Sovereign Gold Watch',
-    descriptionAr: 'ساعة رجالية من الفولاذ 316L وزجاج ياقوتي ضد الخدش وماكينة يابانية كوارتز دقيقة.',
-    descriptionEn: 'Luxury men watch crafted with 316L steel, sapphire crystal, and Japanese movement.',
+    descriptionAr: 'ساعة رجالية بتصميم كلاسيكي متوازن وتشطيب ذهبي هادئ مناسبة للإطلالات الرسمية.',
+    descriptionEn: 'Classic men watch with balanced proportions and warm gold-toned finishing.',
     price: 2450,
     costPrice: 1200,
     stockQuantity: 10,
@@ -54,6 +54,20 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
       slug: 'watches',
       isActive: true,
     },
+    specifications: [
+      {
+        labelAr: 'اللون والتشطيب',
+        labelEn: 'Color & Finish',
+        valueAr: 'ذهبي كلاسيكي',
+        valueEn: 'Classic Gold',
+      },
+      {
+        labelAr: 'مقاس الهيكل',
+        labelEn: 'Case Diameter',
+        valueAr: '40 مم',
+        valueEn: '40 mm',
+      },
+    ],
     images: [
       {
         imageId: 'img-1',
@@ -76,10 +90,10 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
     productId: 'test-leather-uuid-002',
     slug: 'varellion-bifold-wallet',
     sku: 'VAR-L-WAL-01',
-    nameAr: 'محفظة فارليون الجلدية الطبيعية',
-    nameEn: 'VARELLION Genuine Leather Wallet',
-    descriptionAr: 'محفظة من جلد البقر الطبيعي 100% بحماية RFID وخياطة يدوية متينة.',
-    descriptionEn: '100% full-grain leather wallet with RFID protection.',
+    nameAr: 'محفظة فارليون الكلاسيكية',
+    nameEn: 'VARELLION Classic Bifold Wallet',
+    descriptionAr: 'محفظة ثنائية الطي بتصميم عملي منظم للبطاقات والنقود الورقية.',
+    descriptionEn: 'Classic bifold wallet designed for cards and cash.',
     category: {
       categoryId: 'cat-leather',
       nameAr: 'المحافظ والجلديات',
@@ -87,6 +101,20 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
       slug: 'leather-goods',
       isActive: true,
     },
+    specifications: [
+      {
+        labelAr: 'سعة البطاقات',
+        labelEn: 'Card Capacity',
+        valueAr: '6 فتحات للبطاقات',
+        valueEn: '6 Card Slots',
+      },
+      {
+        labelAr: 'التشطيب',
+        labelEn: 'Finish',
+        valueAr: 'خياطة متينة مزدوجة',
+        valueEn: 'Reinforced Double Stitching',
+      },
+    ],
   };
 
   /* ==========================================================================
@@ -258,7 +286,11 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
       expect(metadata.openGraph?.locale).toBe('ar_EG');
 
       // Twitter card verification
-      expect(metadata.twitter?.card).toBe('summary_large_image');
+      expect(
+        metadata.twitter && 'card' in metadata.twitter
+          ? metadata.twitter.card
+          : undefined
+      ).toBe('summary_large_image');
       expect(metadata.twitter?.title).toBe(`${sampleProduct.nameAr} | VARELLION`);
     });
 
@@ -315,14 +347,15 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
 
       // Verify Product Title, Price, Description
       expect(screen.getAllByText(sampleProduct.nameAr).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/2,450|٢٬٤٥٠/)).toBeDefined();
+      expect(screen.getAllByText(/2,450|٢٬٤٥٠/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(sampleProduct.descriptionAr)).toBeDefined();
 
-      // Verify Specifications Table is present in initial HTML
+      // Verify Specifications Table is present in initial HTML and driven by product.specifications
       expect(screen.getByText('المواصفات الفنية والحرفية المعتمدة:')).toBeDefined();
-      expect(screen.getByText('نوع الماكينة والحركة')).toBeDefined();
-      expect(screen.getByText('كوارتز يابانية دقيقة (Miyota Precision Quartz)')).toBeDefined();
-      expect(screen.getByText('فولاذ مقاوم للصدأ 316L فائق الصلابة (316L Stainless Steel)')).toBeDefined();
+      expect(screen.getByText('اللون والتشطيب')).toBeDefined();
+      expect(screen.getByText('ذهبي كلاسيكي')).toBeDefined();
+      expect(screen.getByText('مقاس الهيكل')).toBeDefined();
+      expect(screen.getByText('40 مم')).toBeDefined();
 
       // Verify Inspection and Trust Guarantees banner in initial HTML
       expect(screen.getByText('معاينة وفحص قبل الاستلام')).toBeDefined();
@@ -346,7 +379,7 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
       expect(container.querySelectorAll('.animate-pulse.bg-muted').length).toBe(0);
     });
 
-    it('renders leather craftsmanship specifications when product is leather goods', async () => {
+    it('renders data-driven specifications when product is leather goods', async () => {
       vi.spyOn(catalogService, 'getProductBySlug').mockResolvedValue(sampleLeatherProduct);
 
       const mockCart = {
@@ -372,9 +405,9 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
 
       render(element);
 
-      expect(screen.getByText('نوع وخامة الجلد')).toBeDefined();
-      expect(screen.getByText('جلد طبيعي 100% مدبوغ نباتياً (100% Genuine Full-Grain Leather)')).toBeDefined();
-      expect(screen.getByText('حماية RFID مدمجة لمنع سرقة البطاقات والبيانات')).toBeDefined();
+      expect(screen.getByText('سعة البطاقات')).toBeDefined();
+      expect(screen.getByText('6 فتحات للبطاقات')).toBeDefined();
+      expect(screen.getByText('خياطة متينة مزدوجة')).toBeDefined();
     });
   });
 
@@ -524,6 +557,81 @@ describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
       expect(fastBuyBtn.hasAttribute('disabled')).toBe(true);
       expect(screen.getByText('غير متوفر حالياً')).toBeDefined();
       expect(container.textContent).toContain('نفد من المخزون');
+    });
+
+    it('renders only verified fallback attributes and zero fabricated claims when specifications is empty or undefined', () => {
+      const forbiddenClaims = [
+        'ورش القاهرة',
+        'Cairo Origin',
+        'تجميع فاخر معتمد في القاهرة',
+        'Sapphire Crystal',
+        'Miyota Precision Quartz',
+        '316L Stainless Steel',
+        '100% Genuine Full-Grain Leather',
+        'RFID',
+      ];
+
+      const productWithEmptySpecs: Product = {
+        ...sampleProduct,
+        specifications: [],
+      };
+      const { container: emptyContainer, unmount: unmountEmpty } = render(
+        <ProductDetailClient product={productWithEmptySpecs} />
+      );
+
+      expect(emptyContainer.textContent).toContain(sampleProduct.sku);
+      expect(emptyContainer.textContent).toContain('الساعات الفاخرة');
+      expect(emptyContainer.textContent).toContain('فحص جودة ومطابقة قبل الشحن مع معاينة كاملة عند الاستلام');
+      for (const claim of forbiddenClaims) {
+        expect(emptyContainer.textContent).not.toContain(claim);
+      }
+      unmountEmpty();
+
+      const productWithUndefinedSpecs: Product = {
+        ...sampleLeatherProduct,
+        specifications: undefined,
+      };
+      const { container: undefinedContainer } = render(
+        <ProductDetailClient product={productWithUndefinedSpecs} />
+      );
+
+      expect(undefinedContainer.textContent).toContain(sampleLeatherProduct.sku);
+      expect(undefinedContainer.textContent).toContain('المحافظ والجلديات');
+      expect(undefinedContainer.textContent).toContain('فحص جودة ومطابقة قبل الشحن مع معاينة كاملة عند الاستلام');
+      for (const claim of forbiddenClaims) {
+        expect(undefinedContainer.textContent).not.toContain(claim);
+      }
+    });
+
+    it('renders data-driven product.specifications rows accurately without hardcoded watch or leather claims', () => {
+      const customProduct: Product = {
+        ...sampleProduct,
+        specifications: [
+          {
+            labelAr: 'الوزن التقريبي',
+            labelEn: 'Approx Weight',
+            valueAr: '95 جرام',
+            valueEn: '95 g',
+          },
+          {
+            labelAr: 'بلد التوزيع',
+            labelEn: 'Distribution',
+            valueAr: 'مصر',
+            valueEn: 'Egypt',
+          },
+        ],
+      };
+
+      const { container } = render(<ProductDetailClient product={customProduct} />);
+
+      expect(screen.getByText('الوزن التقريبي')).toBeDefined();
+      expect(screen.getByText('95 جرام')).toBeDefined();
+      expect(screen.getByText('بلد التوزيع')).toBeDefined();
+      expect(screen.getByText('مصر')).toBeDefined();
+      expect(container.textContent).not.toContain('ورش القاهرة');
+      expect(container.textContent).not.toContain('Cairo Origin');
+      expect(container.textContent).not.toContain('تجميع فاخر معتمد في القاهرة');
+      expect(container.textContent).not.toContain('Sapphire Crystal');
     });
   });
 

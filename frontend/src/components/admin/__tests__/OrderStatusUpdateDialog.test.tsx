@@ -59,11 +59,17 @@ describe('OrderStatusUpdateDialog', () => {
     expect(options).not.toContain('DELIVERED');
   });
 
-  it('renders terminal state message when order is DELIVERED', () => {
+  it('allows RETURNED and EXCHANGED transitions when order is DELIVERED', async () => {
     const deliveredOrder: Order = {
       ...sampleOrder,
       orderStatus: 'DELIVERED',
     };
+    const returnedOrder: Order = {
+      ...deliveredOrder,
+      orderStatus: 'RETURNED',
+    };
+
+    vi.spyOn(adminOrdersService, 'updateOrderStatus').mockResolvedValue(returnedOrder);
 
     render(
       <OrderStatusUpdateDialog
@@ -74,10 +80,50 @@ describe('OrderStatusUpdateDialog', () => {
       />
     );
 
-    expect(screen.getByText(/هذا الطلب في حالة نهائية/i)).toBeDefined();
-    expect(screen.queryByLabelText(/الحالة الجديدة/i)).toBeNull();
-    expect(screen.queryByText('حفظ التغيير')).toBeNull();
+    const select = screen.getByLabelText(/الحالة الجديدة/i) as HTMLSelectElement;
+    expect(select).toBeDefined();
+
+    const options = Array.from(select.options).map((opt) => opt.value);
+    expect(options).toContain('RETURNED');
+    expect(options).toContain('EXCHANGED');
+    expect(options).not.toContain('CANCELLED');
+    expect(options).not.toContain('SHIPPED');
+
+    fireEvent.change(select, { target: { value: 'RETURNED' } });
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ التغيير' }));
+
+    await waitFor(() => {
+      expect(adminOrdersService.updateOrderStatus).toHaveBeenCalledWith({
+        orderNumber: 'VAR-20261028-0001',
+        newStatus: 'RETURNED',
+        reason: undefined,
+      });
+      expect(mockOnSuccess).toHaveBeenCalledWith(returnedOrder);
+    });
   });
+
+  it.each(['RETURNED', 'EXCHANGED'] as const)(
+    'renders terminal state message when order is %s',
+    (terminalStatus) => {
+      const terminalOrder: Order = {
+        ...sampleOrder,
+        orderStatus: terminalStatus,
+      };
+
+      render(
+        <OrderStatusUpdateDialog
+          order={terminalOrder}
+          isOpen={true}
+          onClose={mockOnClose}
+          onSuccess={mockOnSuccess}
+        />
+      );
+
+      expect(screen.getByText(/هذا الطلب في حالة نهائية/i)).toBeDefined();
+      expect(screen.queryByLabelText(/الحالة الجديدة/i)).toBeNull();
+      expect(screen.queryByText('حفظ التغيير')).toBeNull();
+    }
+  );
 
   it('calls adminOrdersService.updateOrderStatus and onSuccess on form submission', async () => {
     const updatedOrder: Order = {

@@ -1,5 +1,6 @@
 package com.varellion.store.security.config;
 
+import com.varellion.store.security.filter.OrderCheckoutThrottleFilter;
 import com.varellion.store.security.filter.RateLimitFilter;
 import com.varellion.store.security.jwt.JwtAccessDeniedHandler;
 import com.varellion.store.security.jwt.JwtAuthenticationEntryPoint;
@@ -25,6 +26,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final RateLimitFilter rateLimitFilter;
+    private final OrderCheckoutThrottleFilter orderCheckoutThrottleFilter;
     private final AuthenticationProvider authenticationProvider;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final JwtAccessDeniedHandler accessDeniedHandler;
@@ -60,10 +62,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
 
-                        // Public Catalog endpoints & Public Order Tracking
-                        .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**").permitAll()
+                        // Public Catalog endpoints, Shipping Rates & Public Order Tracking
+                        .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/products/**", "/api/shipping-rates/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/track").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/orders/guest", "/api/orders/lookup").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders/guest", "/api/orders/lookup", "/api/orders/convert-to-cod").permitAll()
 
                         // Admin documentation & admin management
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").hasRole("ADMIN")
@@ -84,7 +86,9 @@ public class SecurityConfig {
                 // RateLimitFilter at the very beginning
                 .addFilterBefore(rateLimitFilter, LogoutFilter.class)
                 // JwtAuthenticationFilter before UsernamePasswordAuthenticationFilter
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                // OrderCheckoutThrottleFilter after JwtAuthenticationFilter (user & normalized phone limits)
+                .addFilterAfter(orderCheckoutThrottleFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

@@ -8,6 +8,7 @@ import com.varellion.store.customer.entity.Customer;
 import com.varellion.store.customer.entity.CustomerAddress;
 import com.varellion.store.customer.repository.CustomerAddressRepository;
 import com.varellion.store.customer.repository.CustomerRepository;
+import com.varellion.store.order.service.OrderService;
 import com.varellion.store.security.entity.User;
 import com.varellion.store.security.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,25 @@ public class CustomerService {
     public Customer getOrCreateCustomerForUser(String usernameOrEmail, String preferredFullName) {
         User user = findUser(usernameOrEmail);
         return getOrCreateCustomerForUser(user, preferredFullName);
+    }
+
+    /**
+     * Resolves or creates a Customer profile for an unauthenticated guest checkout.
+     */
+    @Transactional
+    public Customer getOrCreateGuestCustomer(String fullName, String phoneNumber) {
+        String cleanPhone = OrderService.normalizeEgyptianPhone(phoneNumber);
+        String name = (fullName != null && !fullName.isBlank()) ? fullName.trim() : "عميل زائر";
+
+        Customer guest = Customer.builder()
+                .userId(UUID.randomUUID())
+                .userAccountId(null)
+                .fullName(name)
+                .phoneNumber(cleanPhone)
+                .isActive(true)
+                .build();
+
+        return customerRepository.save(guest);
     }
 
     /**

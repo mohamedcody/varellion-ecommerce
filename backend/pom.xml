@@ -112,6 +112,12 @@
             <version>1.45.0</version>
         </dependency>
 
+        <!-- Bounded In-Memory Caching for Rate Limiting (SEC-03) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- Lombok (Compile only) -->
         <dependency>
             <groupId>org.projectlombok</groupId>

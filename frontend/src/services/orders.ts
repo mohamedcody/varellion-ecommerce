@@ -1,5 +1,8 @@
 import { Order, OrderItem, CreateOrderRequest } from '@/types';
-import { requestApi } from './api';
+import { requestApi, getAccessToken } from './api';
+import { normalizeEgyptianPhone } from '@/lib/utils/phone';
+
+export { normalizeEgyptianPhone };
 
 const SESSION_ORDER_KEY = 'varellion_last_order';
 
@@ -16,22 +19,7 @@ export function generateOrderNumber(): string {
   return `VAR-${year}${month}${day}-${randomSuffix}`;
 }
 
-/**
- * Normalizes Egyptian phone numbers into an 11-digit standard string (01XXXXXXXXX).
- * Handles +20, 0020, 20 prefixes, spaces, and hyphens.
- */
-export function normalizeEgyptianPhone(raw: string): string {
-  if (!raw) return '';
-  let digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('0020')) {
-    digits = '0' + digits.substring(4);
-  } else if (digits.startsWith('20') && digits.length === 12) {
-    digits = '0' + digits.substring(2);
-  } else if (!digits.startsWith('0') && digits.length === 10 && ['10', '11', '12', '15'].some((p) => digits.startsWith(p))) {
-    digits = '0' + digits;
-  }
-  return digits;
-}
+
 
 export interface PlaceOrderParams {
   request: CreateOrderRequest;
@@ -39,6 +27,7 @@ export interface PlaceOrderParams {
   shippingFee: number;
   discountTotal?: number;
   orderItems: OrderItem[];
+  isAuthenticated?: boolean;
 }
 
 export const ordersService = {
@@ -55,10 +44,14 @@ export const ordersService = {
       headers['Idempotency-Key'] = crypto.randomUUID();
     }
 
-    const response = await requestApi<{ data?: Order } | Order>('/orders', {
+    const isAuth = params.isAuthenticated ?? Boolean(getAccessToken());
+    const endpoint = isAuth ? '/orders' : '/orders/guest';
+
+    const response = await requestApi<{ data?: Order } | Order>(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify(request),
+      ...(!isAuth ? { skipAuth: true } : {}),
     });
 
     const createdOrder = (response as { data?: Order }).data ?? (response as Order);
@@ -66,6 +59,9 @@ export const ordersService = {
     if (typeof window !== 'undefined') {
       try {
         sessionStorage.setItem(SESSION_ORDER_KEY, JSON.stringify(createdOrder));
+        if (createdOrder.orderNumber) {
+          sessionStorage.setItem(`${SESSION_ORDER_KEY}_${createdOrder.orderNumber}`, JSON.stringify(createdOrder));
+        }
       } catch (storageErr) {
         console.warn('[ordersService] Failed to cache order in sessionStorage:', storageErr);
       }
@@ -75,14 +71,52 @@ export const ordersService = {
   },
 
   /**
+   * Authoritatively converts an unfulfilled order to Cash On Delivery (COD) on the backend
+   * following online payment failure or cancellation.
+   */
+  async convertToCod(params: { orderNumber: string; phone?: string }): Promise<Order> {
+    const { orderNumber, phone } = params;
+    const response = await requestApi<{ data?: Order } | Order>('/orders/convert-to-cod', {
+      method: 'POST',
+      body: JSON.stringify({
+        orderNumber: orderNumber.trim(),
+        phone: phone ? normalizeEgyptianPhone(phone) : undefined,
+      }),
+    });
+
+    const updatedOrder = (response as { data?: Order }).data ?? (response as Order);
+
+    if (typeof window !== 'undefined' && updatedOrder) {
+      try {
+        sessionStorage.setItem(SESSION_ORDER_KEY, JSON.stringify(updatedOrder));
+        if (updatedOrder.orderNumber) {
+          sessionStorage.setItem(`${SESSION_ORDER_KEY}_${updatedOrder.orderNumber}`, JSON.stringify(updatedOrder));
+        }
+      } catch (storageErr) {
+        console.warn('[ordersService] Failed to cache converted order:', storageErr);
+      }
+    }
+
+    return updatedOrder;
+  },
+
+  /**
    * Retrieves the most recent order snapshot from sessionStorage for the confirmation page.
    */
-  getLastPlacedOrder(): Order | null {
+  getLastPlacedOrder(orderNumber?: string): Order | null {
     if (typeof window === 'undefined') return null;
     try {
+      if (orderNumber) {
+        const specific = sessionStorage.getItem(`${SESSION_ORDER_KEY}_${orderNumber}`);
+        if (specific) return JSON.parse(specific) as Order;
+      }
       const stored = sessionStorage.getItem(SESSION_ORDER_KEY);
       if (!stored) return null;
-      return JSON.parse(stored) as Order;
+      const parsed = JSON.parse(stored) as Order;
+      if (orderNumber && parsed.orderNumber !== orderNumber) {
+        return null;
+      }
+      return parsed;
     } catch (err) {
       console.error('[ordersService] Failed to parse last placed order:', err);
       return null;
@@ -105,6 +139,7 @@ export const ordersService = {
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             Pragma: 'no-cache',
           },
+          skipAuth: true,
         }
       );
       const result = (response as { data?: Order }).data ?? (response as Order);

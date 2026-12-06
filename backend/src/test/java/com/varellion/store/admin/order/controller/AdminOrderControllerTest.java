@@ -479,4 +479,42 @@ class AdminOrderControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.message").value("تم تحديث عنوان التوصيل بنجاح"));
     }
+
+    @Test
+    @WithMockUser(username = "admin@varellion.com", roles = "ADMIN")
+    @DisplayName("DB-04: Accepts 5+ digit sequence order numbers in admin order endpoints")
+    void adminOrderEndpoints_AcceptFiveDigitSequenceOrderNumbers() throws Exception {
+        String fiveDigitOrderNumber = "VAR-20261028-10005";
+        OrderResponseDto fiveDigitResponse = OrderResponseDto.builder()
+                .orderId(UUID.randomUUID())
+                .orderNumber(fiveDigitOrderNumber)
+                .customerName("محمد أحمد علي")
+                .customerPhone("01012345678")
+                .orderStatus(OrderStatus.SHIPPED)
+                .statusDisplayAr("مع مندوب التوصيل")
+                .statusDisplayEn("Out for Delivery")
+                .build();
+
+        when(orderService.getAdminOrderByNumber(fiveDigitOrderNumber)).thenReturn(fiveDigitResponse);
+        when(orderService.updateOrderStatus(eq(fiveDigitOrderNumber), eq(OrderStatus.DELIVERED), eq("تم التسليم"), any()))
+                .thenReturn(fiveDigitResponse);
+
+        mockMvc.perform(get("/api/admin/orders/" + fiveDigitOrderNumber)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.orderNumber").value(fiveDigitOrderNumber));
+
+        UpdateOrderStatusRequest request = UpdateOrderStatusRequest.builder()
+                .newStatus(OrderStatus.DELIVERED)
+                .reason("تم التسليم")
+                .build();
+
+        mockMvc.perform(put("/api/admin/orders/" + fiveDigitOrderNumber + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.orderNumber").value(fiveDigitOrderNumber));
+    }
 }

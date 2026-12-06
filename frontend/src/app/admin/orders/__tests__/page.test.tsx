@@ -45,6 +45,18 @@ describe('AdminOrdersPage', () => {
       loginWithGoogle: vi.fn(),
       logout: vi.fn(),
     });
+
+    vi.spyOn(adminOrdersService, 'getOrderStatusStatistics').mockResolvedValue({
+      allOrders: 1,
+      pendingConfirmation: 0,
+      confirmed: 1,
+      preparing: 0,
+      shipped: 0,
+      delivered: 0,
+      deliveryFailed: 0,
+      cancelled: 0,
+      expired: 0,
+    });
   });
 
   it('renders order list in table when loaded successfully', async () => {

@@ -1,5 +1,7 @@
 # VARELLION — Hostinger VPS Backend Production Deployment Guide
 
+> **ملاحظة:** لتشغيل الـ **Backend + Frontend + Nginx + HTTPS** معاً من ملف موحد، استخدم [compose.prod.yml](../../compose.prod.yml) ودليل [VPS_DEPLOYMENT_GUIDE.md](../../deploy/VPS_DEPLOYMENT_GUIDE.md) في المجلد الرئيسي للمشروع.
+>
 > **Target Architecture:** Standalone Spring Boot 3.3.4 (Java 21) REST Backend with Nginx Reverse Proxy on Hostinger VPS  
 > **API Subdomain:** `https://api.<YOUR_DOMAIN>`  
 > **Target OS:** Ubuntu 22.04 / 24.04 LTS  

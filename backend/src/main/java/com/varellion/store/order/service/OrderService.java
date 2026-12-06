@@ -15,14 +15,20 @@ import com.varellion.store.order.dto.CreateOrderRequest;
 import com.varellion.store.order.dto.OrderItemDto;
 import com.varellion.store.order.dto.OrderResponseDto;
 import com.varellion.store.order.dto.OrderStatusHistoryDto;
+import com.varellion.store.order.entity.InventoryMovement;
+import com.varellion.store.order.entity.InventoryMovementType;
 import com.varellion.store.order.entity.Order;
 import com.varellion.store.order.entity.OrderItem;
 import com.varellion.store.order.entity.OrderStatus;
 import com.varellion.store.order.entity.OrderStatusHistory;
+import com.varellion.store.order.entity.PaymentMethod;
 import com.varellion.store.order.entity.ShippingFeeStatus;
+import com.varellion.store.order.repository.InventoryMovementRepository;
 import com.varellion.store.order.repository.OrderRepository;
+import com.varellion.store.shipping.ShippingRateCatalog;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,9 +37,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,6 +47,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -57,6 +64,11 @@ public class OrderService {
     private final CustomerService customerService;
     private final ProductRepository productRepository;
     private final CartService cartService;
+    private final InventoryMovementRepository inventoryMovementRepository;
+    private final OrderReservationService orderReservationService;
+
+    @Value("${varellion.store.reservation-hours:24}")
+    private int reservationHours = 24;
 
     /**
      * Normalizes Egyptian phone numbers into an 11-digit standard string (01XXXXXXXXX).
@@ -75,34 +87,11 @@ public class OrderService {
         return digits;
     }
 
-    private String normalizeArabicGov(String input) {
-        if (input == null) return "";
-        return input.trim()
-                .replace('إ', 'ا')
-                .replace('أ', 'ا')
-                .replace('آ', 'ا')
-                .replace('ة', 'ه')
-                .replace('ى', 'ي');
-    }
-
     /**
      * Calculates the estimated delivery duration according to the customer's governorate.
      */
     public String calculateEstimatedDelivery(String governorate) {
-        if (governorate == null || governorate.isBlank()) {
-            return "2 - 3 أيام عمل";
-        }
-        String govNorm = normalizeArabicGov(governorate);
-        if (govNorm.contains("القاهره") || govNorm.contains("الجيزه") || govNorm.equalsIgnoreCase("Cairo") || govNorm.equalsIgnoreCase("Giza")) {
-            return "1 - 2 يوم عمل (شحن سريع)";
-        } else if (govNorm.contains("الاسكندريه") || govNorm.equalsIgnoreCase("Alexandria") || govNorm.contains("الدقهليه")
-                || govNorm.contains("الغربيه") || govNorm.contains("الشرقيه") || govNorm.contains("المنوفيه")
-                || govNorm.contains("القليوبيه") || govNorm.contains("البحيره") || govNorm.contains("كفر الشيخ")
-                || govNorm.contains("دمياط") || govNorm.contains("بورسعيد") || govNorm.contains("الاسماعيليه") || govNorm.contains("السويس")) {
-            return "2 - 3 أيام عمل";
-        } else {
-            return "3 - 5 أيام عمل (محافظات الصعيد والحدود)";
-        }
+        return ShippingRateCatalog.calculateEstimatedDelivery(governorate);
     }
 
     /**
@@ -110,28 +99,7 @@ public class OrderService {
      * Orders >= 2500 EGP receive free shipping.
      */
     public BigDecimal calculateAuthoritativeShippingFee(String governorate, BigDecimal subtotal) {
-        if (subtotal != null && subtotal.compareTo(new BigDecimal("2500")) >= 0) {
-            return BigDecimal.ZERO;
-        }
-        if (governorate == null || governorate.isBlank()) {
-            return new BigDecimal("60.00");
-        }
-        String govNorm = normalizeArabicGov(governorate);
-        if (govNorm.contains("القاهره") || govNorm.contains("الجيزه") || govNorm.contains("القليوبيه")
-                || govNorm.equalsIgnoreCase("Cairo") || govNorm.equalsIgnoreCase("Giza") || govNorm.equalsIgnoreCase("Qalyubia")) {
-            return new BigDecimal("50.00");
-        } else if (govNorm.contains("الاسكندريه") || govNorm.contains("مطروح")
-                || govNorm.equalsIgnoreCase("Alexandria") || govNorm.equalsIgnoreCase("Matrouh")) {
-            return new BigDecimal("60.00");
-        } else if (govNorm.contains("الدقهليه") || govNorm.contains("الغربيه") || govNorm.contains("الشرقيه")
-                || govNorm.contains("المنوفيه") || govNorm.contains("كفر الشيخ") || govNorm.contains("البحيره")
-                || govNorm.contains("دمياط") || govNorm.contains("بورسعيد") || govNorm.contains("الاسماعيليه") || govNorm.contains("السويس")) {
-            return new BigDecimal("65.00");
-        } else if (govNorm.contains("الفيوم") || govNorm.contains("بني سويف") || govNorm.contains("المنيا") || govNorm.contains("اسيوط")) {
-            return new BigDecimal("75.00");
-        } else {
-            return new BigDecimal("85.00");
-        }
+        return ShippingRateCatalog.calculateAuthoritativeShippingFee(governorate, subtotal);
     }
 
     /**
@@ -157,8 +125,16 @@ public class OrderService {
             throw new IllegalArgumentException("لا يمكن تكرار نفس المنتج في بنود الطلب الواحد");
         }
 
+        // Parse and validate payment method before locking inventory
+        PaymentMethod paymentMethod = PaymentMethod.fromCheckoutInput(request.getPaymentMethod());
+
         // 2. Resolve Customer profile
-        Customer customer = customerService.getOrCreateCustomerForUser(userEmail, request.getCustomerName());
+        Customer customer;
+        if (userEmail != null && !userEmail.isBlank()) {
+            customer = customerService.getOrCreateCustomerForUser(userEmail, request.getCustomerName());
+        } else {
+            customer = customerService.getOrCreateGuestCustomer(request.getCustomerName(), request.getCustomerPhone());
+        }
 
         // 3. Lock and verify stock for each requested product in deterministic sorted order (Deadlock Prevention)
         List<CreateOrderRequest.CreateOrderItemRequest> sortedItems = request.getItems().stream()
@@ -166,6 +142,7 @@ public class OrderService {
                 .toList();
 
         List<OrderItem> orderItems = new ArrayList<>();
+        List<PendingInventoryMovement> pendingMovements = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (CreateOrderRequest.CreateOrderItemRequest itemReq : sortedItems) {
@@ -176,16 +153,27 @@ public class OrderService {
                 throw new IllegalArgumentException("المنتج '" + product.getNameAr() + "' غير متاح للشراء حالياً.");
             }
 
-            int availableStock = (product.getStockQuantity() != null ? product.getStockQuantity() : 0)
-                    - (product.getReservedQuantity() != null ? product.getReservedQuantity() : 0);
+            int currentStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+            int currentReserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
+            int availableStock = currentStock - currentReserved;
 
             if (availableStock < itemReq.getQuantity()) {
                 throw new IllegalArgumentException("الكمية المطلوبة من المنتج '" + product.getNameAr() + "' غير متوفرة في المخزون (المتبقي: " + Math.max(0, availableStock) + ")");
             }
 
             // Increment reserved quantity
-            product.setReservedQuantity((product.getReservedQuantity() != null ? product.getReservedQuantity() : 0) + itemReq.getQuantity());
+            int newReserved = currentReserved + itemReq.getQuantity();
+            product.setReservedQuantity(newReserved);
             productRepository.save(product);
+
+            pendingMovements.add(new PendingInventoryMovement(
+                    product,
+                    InventoryMovementType.RESERVATION_CREATED,
+                    0,
+                    itemReq.getQuantity(),
+                    currentStock,
+                    newReserved
+            ));
 
             BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(itemReq.getQuantity()));
             subtotal = subtotal.add(lineTotal);
@@ -212,7 +200,7 @@ public class OrderService {
         // 4. Generate Unique Order Number
         String orderNumber = generateUniqueOrderNumber();
 
-        // 5. Notes and Payment Method handling
+        // 5. Notes handling
         String combinedNotes = request.getCustomerNotes();
         if (request.getAlternativePhone() != null && !request.getAlternativePhone().isBlank()) {
             String altNote = "هاتف بديل: " + request.getAlternativePhone().trim();
@@ -221,10 +209,9 @@ public class OrderService {
                     : altNote;
         }
 
-        String adminNotes = null;
-        if (request.getPaymentMethod() != null && !request.getPaymentMethod().isBlank()) {
-            adminNotes = "طريقة الدفع المطلوبة: " + request.getPaymentMethod().trim();
-        }
+        OffsetDateTime confirmationDeadline = orderReservationService != null
+                ? orderReservationService.calculateConfirmationDeadline()
+                : OffsetDateTime.now(ZoneOffset.UTC).plusHours(reservationHours);
 
         // 6. Instantiate and Persist Order
         Order order = Order.builder()
@@ -240,11 +227,12 @@ public class OrderService {
                 .discountTotal(discountTotal)
                 .shippingFee(shippingFee)
                 .totalAmount(totalAmount)
+                .paymentMethod(paymentMethod)
                 .orderStatus(OrderStatus.PENDING_CUSTOMER_CONFIRMATION)
                 .shippingFeeStatus(ShippingFeeStatus.PENDING)
-                .confirmationDeadline(OffsetDateTime.now().plusHours(24))
+                .confirmationDeadline(confirmationDeadline)
                 .customerNotes(combinedNotes)
-                .adminNotes(adminNotes)
+                .adminNotes(null)
                 .items(new ArrayList<>())
                 .statusHistory(new ArrayList<>())
                 .build();
@@ -262,33 +250,33 @@ public class OrderService {
         order.getStatusHistory().add(initialHistory);
 
         Order savedOrder = orderRepository.save(order);
+        recordInventoryMovements(
+                pendingMovements,
+                savedOrder,
+                null,
+                "حجز مخزون عند إنشاء الطلب " + savedOrder.getOrderNumber()
+        );
 
         // 7. Clear customer cart upon authoritative order placement
-        try {
-            cartService.clearCart(userEmail);
-        } catch (Exception ex) {
-            log.warn("[OrderService] Failed to clear cart after order {}: {}", orderNumber, ex.getMessage());
+        if (userEmail != null && !userEmail.isBlank()) {
+            try {
+                cartService.clearCart(userEmail);
+            } catch (Exception ex) {
+                log.warn("[OrderService] Failed to clear cart after order {}: {}", orderNumber, ex.getMessage());
+            }
         }
 
         log.info("[OrderService] Successfully placed order {} for user {}", orderNumber, userEmail);
-        OrderResponseDto dto = mapToDto(savedOrder);
-        if (request.getPaymentMethod() != null && !request.getPaymentMethod().isBlank()) {
-            dto.setPaymentMethod(request.getPaymentMethod().trim());
-        }
-        return dto;
+        return mapToDto(savedOrder);
     }
 
     private String generateUniqueOrderNumber() {
         String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        SecureRandom random = new SecureRandom();
-        for (int i = 0; i < 10; i++) {
-            int randomSuffix = 1000 + random.nextInt(9000);
-            String candidate = "VAR-" + datePart + "-" + randomSuffix;
-            if (!orderRepository.existsByOrderNumberIgnoreCase(candidate)) {
-                return candidate;
-            }
+        Long seq = orderRepository.getNextOrderNumberSequence();
+        if (seq == null) {
+            throw new IllegalStateException("Failed to generate next order number from sequence order_number_seq");
         }
-        return String.format("VAR-%s-%04d", datePart, Math.abs(System.currentTimeMillis() % 10000));
+        return "VAR-" + datePart + "-" + String.format("%04d", seq);
     }
 
     /**
@@ -345,7 +333,35 @@ public class OrderService {
         String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
         Page<Order> orderPage = orderRepository.findAdminOrders(status, cleanSearch, pageable);
 
-        List<OrderResponseDto> dtos = orderPage.getContent().stream()
+        List<Order> pageOrders = orderPage.getContent();
+        List<UUID> orderIds = pageOrders.stream()
+                .map(Order::getOrderId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Map<UUID, Order> hydratedOrdersById = new HashMap<>();
+        if (!orderIds.isEmpty()) {
+            List<Order> ordersWithItems = orderRepository.findByOrderIdInWithItemsAndProducts(orderIds);
+            if (ordersWithItems != null) {
+                for (Order hydrated : ordersWithItems) {
+                    if (hydrated.getOrderId() != null) {
+                        hydratedOrdersById.put(hydrated.getOrderId(), hydrated);
+                    }
+                }
+            }
+
+            List<Order> ordersWithHistory = orderRepository.findByOrderIdInWithStatusHistory(orderIds);
+            if (ordersWithHistory != null) {
+                for (Order hydrated : ordersWithHistory) {
+                    if (hydrated.getOrderId() != null) {
+                        hydratedOrdersById.putIfAbsent(hydrated.getOrderId(), hydrated);
+                    }
+                }
+            }
+        }
+
+        List<OrderResponseDto> dtos = pageOrders.stream()
+                .map(order -> hydratedOrdersById.getOrDefault(order.getOrderId(), order))
                 .map(this::mapToDto)
                 .collect(Collectors.toList());
 
@@ -436,6 +452,7 @@ public class OrderService {
                 .discountTotal(order.getDiscountTotal())
                 .shippingFee(order.getShippingFee())
                 .totalAmount(order.getTotalAmount())
+                .paymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod().name() : PaymentMethod.UNKNOWN.name())
                 .orderStatus(order.getOrderStatus())
                 .statusDisplayAr(getStatusDisplayAr(order.getOrderStatus()))
                 .statusDisplayEn(getStatusDisplayEn(order.getOrderStatus()))
@@ -499,6 +516,7 @@ public class OrderService {
         // - Post-shipment transitions (SHIPPED / DELIVERY_FAILED -> DELIVERY_FAILED / RETURNED / CANCELLED)
         //   MUST NOT auto-increment stockQuantity because status change alone does not prove physical
         //   warehouse receipt or sellable (non-damaged) condition.
+        List<PendingInventoryMovement> pendingMovements = new ArrayList<>();
         if (order.getItems() != null && !order.getItems().isEmpty()) {
             boolean isPreShipmentState = currentStatus == OrderStatus.PENDING_CUSTOMER_CONFIRMATION
                     || currentStatus == OrderStatus.CONFIRMED
@@ -532,14 +550,32 @@ public class OrderService {
 
                     if (product != null) {
                         int reserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
-                        product.setReservedQuantity(Math.max(0, reserved - totalQty));
+                        int newReserved = Math.max(0, reserved - totalQty);
+                        int reservedDelta = newReserved - reserved;
+                        product.setReservedQuantity(newReserved);
+
+                        int stock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+                        int newStock = stock;
+                        int quantityDelta = 0;
 
                         if (isDeductingPhysical) {
-                            int stock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
-                            product.setStockQuantity(Math.max(0, stock - totalQty));
+                            newStock = Math.max(0, stock - totalQty);
+                            quantityDelta = newStock - stock;
+                            product.setStockQuantity(newStock);
                         }
 
                         productRepository.save(product);
+
+                        pendingMovements.add(new PendingInventoryMovement(
+                                product,
+                                isDeductingPhysical
+                                        ? InventoryMovementType.SHIPMENT_DEDUCTED
+                                        : InventoryMovementType.RESERVATION_RELEASED,
+                                quantityDelta,
+                                reservedDelta,
+                                newStock,
+                                newReserved
+                        ));
                     }
                 }
             }
@@ -547,6 +583,10 @@ public class OrderService {
 
         // 4. Apply state transition
         order.setOrderStatus(newStatus);
+        if ((newStatus == OrderStatus.SHIPPED || newStatus == OrderStatus.DELIVERED)
+                && order.getShippedAt() == null) {
+            order.setShippedAt(OffsetDateTime.now());
+        }
 
         OrderStatusHistory history = OrderStatusHistory.builder()
                 .order(order)
@@ -562,6 +602,7 @@ public class OrderService {
         }
         order.getStatusHistory().add(history);
         Order savedOrder = orderRepository.save(order);
+        recordInventoryMovements(pendingMovements, savedOrder, actorId, history.getReason());
         return mapToDto(savedOrder);
     }
 
@@ -587,7 +628,9 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("لم نتمكن من العثور على الطلب رقم " + orderNumber));
 
         OrderStatus status = order.getOrderStatus();
-        if (status == OrderStatus.SHIPPED || status == OrderStatus.DELIVERED || status == OrderStatus.CANCELLED || status == OrderStatus.EXPIRED) {
+        if (status == OrderStatus.SHIPPED || status == OrderStatus.DELIVERED
+                || status == OrderStatus.CANCELLED || status == OrderStatus.EXPIRED
+                || status == OrderStatus.RETURNED || status == OrderStatus.EXCHANGED) {
             throw new BusinessException("لا يمكن تعديل عنوان الشحن لطلب في حالة: " + getStatusDisplayAr(status));
         }
 
@@ -613,6 +656,103 @@ public class OrderService {
         Order saved = orderRepository.save(order);
         log.info("[OrderService] Updated delivery address for order {}", orderNumber);
         return mapToDto(saved);
+    }
+
+    /**
+     * Securely converts an eligible unfulfilled order to Cash On Delivery (COD)
+     * after online payment failure or cancellation.
+     * Enforces ownership validation, idempotency, and valid state transitions.
+     */
+    @Transactional
+    public OrderResponseDto convertToCashOnDelivery(String usernameOrEmail, com.varellion.store.order.dto.ConvertToCodRequest request) {
+        if (request == null || request.getOrderNumber() == null || request.getOrderNumber().isBlank()) {
+            throw new BusinessException("رقم الطلب مطلوب لإجراء التحويل");
+        }
+
+        String cleanNumber = request.getOrderNumber().trim().toUpperCase();
+        Order order = orderRepository.findByOrderNumberWithDetails(cleanNumber)
+                .orElseThrow(() -> new ResourceNotFoundException("لم يتم العثور على الطلب رقم: " + cleanNumber));
+
+        // 1. Ownership & Security verification
+        if (usernameOrEmail != null && !usernameOrEmail.isBlank()) {
+            Customer customer = customerService.getOrCreateCustomerForUser(usernameOrEmail);
+            if (order.getCustomer() != null && order.getCustomer().getUserId() != null) {
+                if (!order.getCustomer().getUserId().equals(customer.getUserId())) {
+                    log.warn("[OrderService] Unauthorized COD conversion attempt for order {} by user {}", cleanNumber, usernameOrEmail);
+                    throw new ResourceNotFoundException("لم يتم العثور على الطلب المطلوب");
+                }
+            } else {
+                verifyGuestPhoneOwnership(order, request, cleanNumber);
+            }
+        } else {
+            verifyGuestPhoneOwnership(order, request, cleanNumber);
+        }
+
+        // 2. Lifecycle status and eligibility check
+        OrderStatus currentStatus = order.getOrderStatus();
+        if (currentStatus == OrderStatus.SHIPPED || currentStatus == OrderStatus.DELIVERED
+                || currentStatus == OrderStatus.CANCELLED || currentStatus == OrderStatus.EXPIRED
+                || currentStatus == OrderStatus.RETURNED || currentStatus == OrderStatus.EXCHANGED) {
+            throw new BusinessException("لا يمكن تحويل طريقة الدفع لطلب في حالة: " + getStatusDisplayAr(currentStatus));
+        }
+
+        // 3. Idempotency check: if already COD, return without duplicate operations
+        //    Only inspect legacy adminNotes when paymentMethod is UNKNOWN (or unset).
+        boolean alreadyCod = order.getPaymentMethod() == PaymentMethod.CASH_ON_DELIVERY
+                || ((order.getPaymentMethod() == null || order.getPaymentMethod() == PaymentMethod.UNKNOWN)
+                    && order.getAdminNotes() != null
+                    && order.getAdminNotes().contains("CASH_ON_DELIVERY"));
+        if (alreadyCod) {
+            log.info("[OrderService] Order {} is already configured as CASH_ON_DELIVERY (idempotent request)", cleanNumber);
+            if (order.getPaymentMethod() != PaymentMethod.CASH_ON_DELIVERY) {
+                order.setPaymentMethod(PaymentMethod.CASH_ON_DELIVERY);
+                order = orderRepository.save(order);
+            }
+            return mapToDto(order);
+        }
+
+        // 4. Update order payment method, notes, and status history
+        order.setPaymentMethod(PaymentMethod.CASH_ON_DELIVERY);
+        String updatedNotes = "طريقة الدفع: CASH_ON_DELIVERY (تم التحويل بعد تعذر السداد الإلكتروني)";
+        if (order.getAdminNotes() != null && !order.getAdminNotes().isBlank()) {
+            order.setAdminNotes(order.getAdminNotes() + " | " + updatedNotes);
+        } else {
+            order.setAdminNotes(updatedNotes);
+        }
+
+        OrderStatusHistory history = OrderStatusHistory.builder()
+                .order(order)
+                .previousStatus(currentStatus.name())
+                .newStatus(currentStatus.name())
+                .reason("تم تحويل طريقة الدفع إلى الدفع عند الاستلام (COD) بعد تعذر السداد الإلكتروني")
+                .createdAt(OffsetDateTime.now())
+                .build();
+
+        if (order.getStatusHistory() == null) {
+            order.setStatusHistory(new ArrayList<>());
+        }
+        order.getStatusHistory().add(history);
+
+        Order saved = orderRepository.save(order);
+        log.info("[OrderService] Order {} successfully converted to CASH_ON_DELIVERY", cleanNumber);
+
+        return mapToDto(saved);
+    }
+
+    private void verifyGuestPhoneOwnership(
+            Order order,
+            com.varellion.store.order.dto.ConvertToCodRequest request,
+            String cleanNumber
+    ) {
+        if (request.getPhone() == null || request.getPhone().isBlank()) {
+            throw new BusinessException("رقم الهاتف المسجل مطلوب لتأكيد تحويل الطلب");
+        }
+        String inputPhone = normalizeEgyptianPhone(request.getPhone());
+        String orderPhone = normalizeEgyptianPhone(order.getCustomerPhone());
+        if (!inputPhone.equals(orderPhone)) {
+            log.warn("[OrderService] Phone mismatch during guest COD conversion for order {}", cleanNumber);
+            throw new ResourceNotFoundException("بيانات التحقق من الطلب غير متطابقة");
+        }
     }
 
     /**
@@ -726,5 +866,40 @@ public class OrderService {
             case RETURNED -> "Returned";
             case EXCHANGED -> "Exchanged";
         };
+    }
+
+    private void recordInventoryMovements(
+            List<PendingInventoryMovement> pendingMovements,
+            Order order,
+            Long actorId,
+            String reason
+    ) {
+        if (pendingMovements == null || pendingMovements.isEmpty()) {
+            return;
+        }
+        for (PendingInventoryMovement pending : pendingMovements) {
+            InventoryMovement movement = InventoryMovement.builder()
+                    .product(pending.product())
+                    .order(order)
+                    .movementType(pending.movementType())
+                    .quantityDelta(pending.quantityDelta())
+                    .reservedDelta(pending.reservedDelta())
+                    .stockAfter(pending.stockAfter())
+                    .reservedAfter(pending.reservedAfter())
+                    .actorId(actorId)
+                    .reason(reason)
+                    .build();
+            inventoryMovementRepository.save(movement);
+        }
+    }
+
+    private record PendingInventoryMovement(
+            Product product,
+            InventoryMovementType movementType,
+            int quantityDelta,
+            int reservedDelta,
+            int stockAfter,
+            int reservedAfter
+    ) {
     }
 }

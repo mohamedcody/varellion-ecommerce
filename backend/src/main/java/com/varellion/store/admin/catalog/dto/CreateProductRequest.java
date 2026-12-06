@@ -1,5 +1,6 @@
 package com.varellion.store.admin.catalog.dto;
 
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
@@ -58,6 +59,10 @@ public class CreateProductRequest {
     @Valid
     @Builder.Default
     private List<ProductImageInputDto> images = new ArrayList<>();
+
+    @Valid
+    @Builder.Default
+    private List<ProductSpecificationDto> specifications = new ArrayList<>();
 
     @Data
     @NoArgsConstructor

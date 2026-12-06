@@ -8,13 +8,26 @@ import { ProductGrid } from '@/components/product/ProductGrid';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
-import { Search, Sparkles, X, Loader2, ChevronRight, ChevronLeft, RotateCcw } from 'lucide-react';
+import {
+  Search,
+  Sparkles,
+  X,
+  ChevronRight,
+  ChevronLeft,
+  ArrowUpDown,
+  Filter,
+  CheckCircle2,
+  Watch,
+  Wallet,
+  Gem,
+  RotateCcw,
+} from 'lucide-react';
 import Link from 'next/link';
 import { getBaseSiteUrl } from '@/lib/url';
 import { buildBreadcrumbSchema } from '@/lib/seo/schema';
 import { JsonLd } from '@/components/seo/JsonLd';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 12;
 
 function ProductsContent() {
   const router = useRouter();
@@ -24,6 +37,8 @@ function ProductsContent() {
   // URL Query Parameters
   const paramCategory = searchParams.get('category') || 'all';
   const paramSearch = searchParams.get('search') || searchParams.get('q') || '';
+  const paramSort = (searchParams.get('sort') as any) || 'bestseller';
+  const paramFeatured = searchParams.get('featured') === 'true';
 
   const [products, setProducts] = useState<Product[]>([]);
   const [totalProducts, setTotalProducts] = useState<number>(0);
@@ -31,25 +46,55 @@ function ProductsContent() {
   const [selectedCategory, setSelectedCategory] = useState<string>(paramCategory);
   const [searchInput, setSearchInput] = useState<string>(paramSearch);
   const [debouncedSearch, setDebouncedSearch] = useState<string>(paramSearch);
-  const [sortBy, setSortBy] = useState<'bestseller' | 'price-asc' | 'price-desc'>('bestseller');
+  const [sortBy, setSortBy] = useState<'bestseller' | 'price-asc' | 'price-desc' | 'newest'>(paramSort);
+  const [isFeaturedOnly, setIsFeaturedOnly] = useState<boolean>(paramFeatured);
+  const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [retryCount, setRetryCount] = useState<number>(0);
 
-  // Debounce search query input (300ms)
+  // Update URL helper to maintain clean, shareable URLs
+  const updateUrl = useCallback((newCategory: string, newSearch: string, newSort: string, newFeatured?: boolean) => {
+    const params = new URLSearchParams();
+
+    if (newCategory && newCategory !== 'all') {
+      params.set('category', newCategory);
+    }
+    if (newSearch && newSearch.trim()) {
+      params.set('search', newSearch.trim());
+    }
+    if (newSort && newSort !== 'bestseller') {
+      params.set('sort', newSort);
+    }
+    if (newFeatured) {
+      params.set('featured', 'true');
+    }
+
+    const queryString = params.toString();
+    const targetUrl = queryString ? `${pathname}?${queryString}` : pathname;
+    router.push(targetUrl, { scroll: false });
+  }, [pathname, router]);
+
+  // Debounce search query input (300ms) and sync with URL query
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchInput);
       setCurrentPage(0);
+      if (searchInput !== paramSearch) {
+        updateUrl(selectedCategory, searchInput, sortBy, isFeaturedOnly);
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, selectedCategory, sortBy, isFeaturedOnly, paramSearch, updateUrl]);
 
   // Synchronize internal state when URL search params change
   useEffect(() => {
     setSelectedCategory(paramCategory);
   }, [paramCategory]);
+
+  useEffect(() => {
+    setIsFeaturedOnly(paramFeatured);
+  }, [paramFeatured]);
 
   useEffect(() => {
     setSearchInput(paramSearch);
@@ -87,6 +132,8 @@ function ProductsContent() {
           categorySlug: selectedCategory === 'all' ? undefined : selectedCategory,
           searchQuery: debouncedSearch.trim() || undefined,
           sortBy: sortBy,
+          isFeatured: isFeaturedOnly ? true : undefined,
+          inStockOnly: inStockOnly || undefined,
           page: currentPage,
           limit: PAGE_SIZE,
         });
@@ -114,52 +161,27 @@ function ProductsContent() {
     return () => {
       isCancelled = true;
     };
-  }, [selectedCategory, debouncedSearch, sortBy, currentPage, retryCount]);
-
-  // Update URL helper to maintain clean, shareable URLs
-  const updateUrl = useCallback((newCategory: string, newSearch: string) => {
-    const params = new URLSearchParams();
-
-    if (newCategory && newCategory !== 'all') {
-      params.set('category', newCategory);
-    }
-    if (newSearch && newSearch.trim()) {
-      params.set('search', newSearch.trim());
-    }
-
-    const queryString = params.toString();
-    const targetUrl = queryString ? `${pathname}?${queryString}` : pathname;
-    router.push(targetUrl, { scroll: false });
-  }, [pathname, router]);
+  }, [selectedCategory, debouncedSearch, sortBy, isFeaturedOnly, currentPage, inStockOnly]);
 
   const handleCategorySelect = (categorySlug: string) => {
     setSelectedCategory(categorySlug);
     setCurrentPage(0);
-    updateUrl(categorySlug, debouncedSearch);
+    updateUrl(categorySlug, debouncedSearch, sortBy, isFeaturedOnly);
   };
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchInput(e.target.value);
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setDebouncedSearch(searchInput);
+  const handleSortChange = (newSort: 'bestseller' | 'price-asc' | 'price-desc' | 'newest') => {
+    setSortBy(newSort);
     setCurrentPage(0);
-    updateUrl(selectedCategory, searchInput);
-  };
-
-  const handleClearSearch = () => {
-    setSearchInput('');
-    setDebouncedSearch('');
-    setCurrentPage(0);
-    updateUrl(selectedCategory, '');
+    updateUrl(selectedCategory, debouncedSearch, newSort, isFeaturedOnly);
   };
 
   const handleClearFilters = () => {
     setSelectedCategory('all');
     setSearchInput('');
     setDebouncedSearch('');
+    setSortBy('bestseller');
+    setIsFeaturedOnly(false);
+    setInStockOnly(false);
     setCurrentPage(0);
     router.push(pathname, { scroll: false });
   };
@@ -169,7 +191,7 @@ function ProductsContent() {
     return categories.find((c) => c.slug === selectedCategory)?.nameAr || null;
   }, [selectedCategory, categories]);
 
-  const totalPages = Math.ceil(totalProducts / PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
 
   const baseUrl = getBaseSiteUrl();
   const breadcrumbSchema = buildBreadcrumbSchema([
@@ -178,192 +200,304 @@ function ProductsContent() {
   ]);
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 max-w-7xl">
+    <div className="min-h-screen bg-[#0E0F11] text-[#FAF9F6] py-10" dir="rtl">
       {/* Schema.org BreadcrumbList JSON-LD */}
       <JsonLd data={breadcrumbSchema} id="catalog-breadcrumbs-schema" />
 
-      {/* Semantic Breadcrumb Navigation */}
-      <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-6" aria-label="مسار التنقل">
-        <Link href="/" className="hover:text-foreground transition-colors">
-          الرئيسية
-        </Link>
-        <span aria-hidden="true" className="text-muted-foreground/60">/</span>
-        <Link
-          href="/products"
-          className={activeCategoryName ? 'hover:text-foreground transition-colors' : 'font-semibold text-foreground hover:text-primary transition-colors'}
-          {...(!activeCategoryName ? { 'aria-current': 'page' } : {})}
-        >
-          المنتجات
-        </Link>
-        {activeCategoryName && (
-          <>
-            <span aria-hidden="true" className="text-muted-foreground/60">/</span>
-            <span className="font-semibold text-foreground" aria-current="page">
-              {activeCategoryName}
-            </span>
-          </>
-        )}
-      </nav>
-
-      {/* Header & Page Title */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-border/80">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-primary mb-2">
-            <Sparkles className="h-3.5 w-3.5 text-[#C5A059]" aria-hidden="true" />
-            <span>تشكيلة VARELLION الحصرية</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">
-            {activeCategoryName ? activeCategoryName : 'الكتالوج الفاخر'}
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-            تصفح مجموعتنا المختارة من الساعات الرجالية الراقية والمصنوعات الجلدية الطبيعية 100%. كل قطعة مشمولة بميزة <strong className="text-foreground">المعاينة قبل الاستلام</strong>.
-          </p>
-        </div>
-
-        {/* Count Badge & Active Filter Reset */}
-        <div className="flex items-center gap-3">
-          {(selectedCategory !== 'all' || debouncedSearch.trim()) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleClearFilters}
-              className="text-xs h-8 text-muted-foreground hover:text-foreground gap-1"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>إعادة ضبط الفلاتر</span>
-            </Button>
-          )}
-
-          <Badge variant="outline" className="px-3 py-1 font-semibold text-xs">
-            {totalProducts} {totalProducts === 1 ? 'منتج متاح' : 'منتجات متاحة'}
-          </Badge>
-        </div>
-      </div>
-
-      {/* Control Bar: Categories Pills & Search */}
-      <div className="py-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Category Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none" role="tablist" aria-label="أقسام المنتجات">
-          <Button
-            variant={selectedCategory === 'all' ? 'luxury' : 'outline'}
-            size="sm"
-            onClick={() => handleCategorySelect('all')}
-            className="rounded-full text-xs font-bold shrink-0 min-h-[40px] px-4 cursor-pointer"
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl space-y-8">
+        {/* Semantic Breadcrumb Navigation */}
+        <nav className="flex items-center gap-2 text-xs text-zinc-400" aria-label="مسار التنقل">
+          <Link href="/" className="hover:text-white transition-colors">
+            الرئيسية
+          </Link>
+          <span aria-hidden="true" className="text-zinc-600">/</span>
+          <Link
+            href="/products"
+            className={activeCategoryName ? 'hover:text-white transition-colors' : 'font-semibold text-white'}
+            {...(!activeCategoryName ? { 'aria-current': 'page' } : {})}
           >
-            جميع المعروضات
-          </Button>
+            الكتالوج
+          </Link>
+          {activeCategoryName && (
+            <>
+              <span aria-hidden="true" className="text-zinc-600">/</span>
+              <span className="font-semibold text-[#C5A059]" aria-current="page">
+                {activeCategoryName}
+              </span>
+            </>
+          )}
+        </nav>
 
-          {categories.map((cat) => (
-            <Button
-              key={cat.categoryId}
-              variant={selectedCategory === cat.slug ? 'luxury' : 'outline'}
-              size="sm"
-              onClick={() => handleCategorySelect(cat.slug)}
-              className="rounded-full text-xs font-bold shrink-0 min-h-[40px] px-4 cursor-pointer"
-            >
-              {cat.nameAr}
-            </Button>
-          ))}
-        </div>
+        {/* Header & Page Title */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-white/10">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C5A059] mb-2 bg-[#C5A059]/10 border border-[#C5A059]/30 px-3 py-1 rounded-full">
+              <Sparkles className="h-3.5 w-3.5 text-[#C5A059]" aria-hidden="true" />
+              <span>تشكيلة VARELLION الحصرية</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white">
+              {activeCategoryName ? activeCategoryName : 'الكتالوج الفاخر'}
+            </h1>
+            <p className="text-xs sm:text-sm text-zinc-300 mt-2 max-w-xl leading-relaxed">
+              تصفح مجموعتنا المختارة من الساعات الرجالية الكوارتز والمصنوعات الجلدية الطبيعية 100%. كل قطعة مشمولة بميزة <strong className="text-white font-bold">المعاينة قبل الدفع</strong> وشحن لـ 27 محافظة.
+            </p>
+          </div>
 
-        {/* Search & Sort Controls */}
-        <div className="flex items-center gap-3">
-          {/* Quick Search Form */}
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 md:w-64" role="search">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" aria-hidden="true" />
-            <Input
-              type="search"
-              placeholder="ابحث بالاسم أو الموديل…"
-              value={searchInput}
-              onChange={handleSearchChange}
-              className="pr-9 pl-8 text-xs h-10 rounded-lg"
-              aria-label="ابحث في الكتالوج"
-            />
-            {searchInput && (
+          {/* Count Badge & Active Filter Reset */}
+          <div className="flex items-center gap-3">
+            {(selectedCategory !== 'all' || debouncedSearch.trim() || sortBy !== 'bestseller' || isFeaturedOnly || inStockOnly) && (
               <button
                 type="button"
-                onClick={handleClearSearch}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="مسح البحث"
+                onClick={handleClearFilters}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>إعادة ضبط الفلاتر</span>
               </button>
             )}
-          </form>
 
-          {/* Sort Selector */}
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as any);
-                setCurrentPage(0);
-              }}
-              className="h-10 rounded-lg border border-input bg-background px-3 py-2 text-xs font-semibold text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring cursor-pointer min-h-[40px]"
-              aria-label="ترتيب المنتجات"
-            >
-              <option value="bestseller">الأكثر طلباً</option>
-              <option value="price-asc">السعر: من الأقل للأعلى</option>
-              <option value="price-desc">السعر: من الأعلى للأقل</option>
-            </select>
+            <div className="px-3.5 py-1.5 rounded-lg border border-white/10 bg-[#141619] text-xs font-bold text-[#C5A059] tabular-nums font-mono">
+              {totalProducts} {totalProducts === 1 ? 'قطعة متوفرة' : 'قطع متوفرة'}
+            </div>
           </div>
         </div>
+
+        {/* Control & Filter Bar */}
+        <div className="p-4 rounded-2xl border border-white/10 bg-[#141619] shadow-sm space-y-4">
+          {/* Category Tabs with RTL Scroll Affordance (FIND-05) */}
+          <div className="relative">
+            <div
+              className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none scroll-smooth touch-pan-x"
+              role="tablist"
+              aria-label="أقسام المنتجات"
+              style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
+            >
+              <button
+                type="button"
+                onClick={() => handleCategorySelect('all')}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                  selectedCategory === 'all'
+                    ? 'bg-[#C5A059] text-[#0E0F11] border-[#C5A059] shadow-xs'
+                    : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span>كافة القطع</span>
+              </button>
+
+              {/* Featured Products Tab (FIND-04) */}
+              <button
+                type="button"
+                onClick={() => {
+                  const nextFeatured = !isFeaturedOnly;
+                  setIsFeaturedOnly(nextFeatured);
+                  setCurrentPage(0);
+                  updateUrl(selectedCategory, debouncedSearch, sortBy, nextFeatured);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                  isFeaturedOnly
+                    ? 'bg-[#C5A059]/20 text-[#C5A059] border-[#C5A059]'
+                    : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
+                }`}
+                aria-pressed={isFeaturedOnly}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" aria-hidden="true" />
+                <span>القطع المميزة</span>
+              </button>
+
+            {categories.map((cat) => {
+              const isSelected = selectedCategory === cat.slug;
+              return (
+                <button
+                  key={cat.categoryId}
+                  type="button"
+                  onClick={() => handleCategorySelect(cat.slug)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                    isSelected
+                      ? 'bg-[#C5A059] text-[#0E0F11] border-[#C5A059] shadow-xs'
+                      : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  {cat.slug === 'watches' && <Watch className="w-3.5 h-3.5" />}
+                  {cat.slug === 'leather-goods' && <Wallet className="w-3.5 h-3.5" />}
+                  {cat.slug === 'accessories' && <Gem className="w-3.5 h-3.5" />}
+                  <span>{cat.nameAr}</span>
+                  {cat.productCount !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        isSelected ? 'bg-[#0E0F11]/20 text-[#0E0F11]' : 'bg-white/10 text-zinc-400'
+                      }`}
+                    >
+                      {cat.productCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {/* RTL scroll affordance fade on left for mobile (FIND-05) */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#141619] to-transparent sm:hidden" aria-hidden="true" />
+        </div>
+
+          {/* Search, Sort, and In-Stock Controls */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/5">
+            {/* Live Search Input */}
+            <div className="relative w-full sm:w-80">
+              <Input
+                type="text"
+                placeholder="ابحث بالاسم، الموديل، أو كود الساعة..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="w-full pl-9 pr-9 bg-[#161920] border-white/10 text-white placeholder:text-zinc-500 focus:border-[#C5A059] text-xs h-10 rounded-xl"
+              />
+              <Search className="w-4 h-4 text-zinc-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    setDebouncedSearch('');
+                    updateUrl(selectedCategory, '', sortBy);
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                  aria-label="مسح البحث"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Sort & Quick Stock Filter */}
+            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+              {/* In-Stock Toggle */}
+              <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-zinc-300 select-none">
+                <input
+                  type="checkbox"
+                  checked={inStockOnly}
+                  onChange={(e) => {
+                    setInStockOnly(e.target.checked);
+                    setCurrentPage(0);
+                  }}
+                  className="rounded border-white/20 bg-[#161920] text-[#C5A059] focus:ring-[#C5A059]"
+                />
+                <span>المتوفر فقط</span>
+              </label>
+
+              {/* Sort By Dropdown */}
+              <div className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-[#161920] px-3 py-1.5 text-xs text-zinc-300">
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#C5A059]" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => handleSortChange(e.target.value as any)}
+                  className="bg-transparent border-none text-xs font-semibold text-white focus:outline-hidden cursor-pointer"
+                  aria-label="ترتيب المنتجات"
+                >
+                  <option value="bestseller" className="bg-[#141619] text-white">الأكثر طلباً ومبيعاً</option>
+                  <option value="price-asc" className="bg-[#141619] text-white">السعر: من الأقل للأعلى</option>
+                  <option value="price-desc" className="bg-[#141619] text-white">السعر: من الأعلى للأقل</option>
+                  <option value="newest" className="bg-[#141619] text-white">الأحدث وصولاً</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Active Filter Badges (FIND-04) */}
+          {isFeaturedOnly && (
+            <div className="flex items-center gap-2 pt-3 border-t border-white/5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#C5A059]/15 text-[#C5A059] border border-[#C5A059]/30">
+                <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" aria-hidden="true" />
+                <span>تصفية: الإصدارات المميزة والأكثر طلباً</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFeaturedOnly(false);
+                    setCurrentPage(0);
+                    updateUrl(selectedCategory, debouncedSearch, sortBy, false);
+                  }}
+                  className="mr-1 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                  aria-label="إلغاء تصفية القطع المميزة"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Error Notice */}
+        {fetchError && (
+          <div
+            role="alert"
+            className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs sm:text-sm text-rose-300 flex items-center justify-between"
+          >
+            <span>{fetchError}</span>
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="underline font-bold hover:text-white"
+            >
+              إعادة التحميل
+            </button>
+          </div>
+        )}
+
+        {/* Products Grid */}
+        <ProductGrid
+          products={products}
+          isLoading={isLoading}
+          emptyTitle="لا توجد قطع مطابقة للبحث"
+          emptyDescription="جرب تغيير كلمات البحث، أو اختيار قسم آخر، أو إلغاء تصفية المتوفر فقط."
+        />
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && !isLoading && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8 border-t border-white/10 text-xs text-zinc-400">
+            <div>
+              عرض صفحة <span className="font-bold text-white tabular-nums">{currentPage + 1}</span> من{' '}
+              <span className="font-bold text-white tabular-nums">{totalPages}</span> (إجمالي{' '}
+              <span className="font-bold text-white tabular-nums">{totalProducts}</span> قطعة)
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
+                disabled={currentPage === 0}
+                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl border border-white/10 bg-[#141619] text-zinc-300 hover:text-white hover:bg-white/5 disabled:opacity-40 transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+                السابق
+              </button>
+
+              <div className="flex items-center gap-1 font-mono">
+                {Array.from({ length: totalPages }).map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentPage(idx)}
+                    className={`w-8 h-8 rounded-lg text-xs font-bold transition-colors ${
+                      currentPage === idx
+                        ? 'bg-[#C5A059] text-[#0E0F11]'
+                        : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    {idx + 1}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
+                disabled={currentPage >= totalPages - 1}
+                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl border border-white/10 bg-[#141619] text-zinc-300 hover:text-white hover:bg-white/5 disabled:opacity-40 transition-colors"
+              >
+                التالي
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-
-      {/* Error State with Retry Button */}
-      {fetchError && !isLoading && (
-        <div className="flex flex-col items-center justify-center p-8 rounded-xl border border-destructive/20 bg-destructive/5 text-center my-6">
-          <p className="text-sm text-destructive font-medium mb-3">{fetchError}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setRetryCount((c) => c + 1)}
-            className="gap-2 text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>إعادة المحاولة</span>
-          </Button>
-        </div>
-      )}
-
-      {/* Product Grid Showcase */}
-      <ProductGrid
-        products={products}
-        isLoading={isLoading}
-        emptyTitle={debouncedSearch ? `لم نجد أي نتائج لـ "${debouncedSearch}"` : 'لم نجد أي قطع مطابقة'}
-        emptyDescription="جرب تغيير كلمات البحث أو اختر قسماً آخر من الأقسام بالأعلى."
-      />
-
-      {/* Pagination Controls */}
-      {!isLoading && totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 mt-12 pt-6 border-t border-border/60">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
-            disabled={currentPage === 0}
-            className="gap-1 text-xs"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            <span>السابق</span>
-          </Button>
-
-          <span className="text-xs font-semibold text-muted-foreground px-3">
-            صفحة {currentPage + 1} من {totalPages}
-          </span>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
-            disabled={currentPage >= totalPages - 1}
-            className="gap-1 text-xs"
-          >
-            <span>التالي</span>
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -372,9 +506,8 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto px-4 py-20 text-center max-w-7xl">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" aria-hidden="true" />
-          <p className="text-xs text-muted-foreground mt-3">جارٍ تحميل الكتالوج…</p>
+        <div className="min-h-screen bg-[#0E0F11] flex items-center justify-center p-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C5A059]" />
         </div>
       }
     >

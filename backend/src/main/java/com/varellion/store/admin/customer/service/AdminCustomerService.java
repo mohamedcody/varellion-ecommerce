@@ -61,15 +61,22 @@ public class AdminCustomerService {
             }
         }
 
-        // Fetch aggregated order counts and total spent
+        // Fetch aggregated order counts and total spent scoped to current page customer IDs
+        List<UUID> customerIds = customerPage.getContent().stream()
+                .map(Customer::getUserId)
+                .filter(Objects::nonNull)
+                .toList();
+
         Map<UUID, Long> orderCountMap = new HashMap<>();
         Map<UUID, BigDecimal> totalSpentMap = new HashMap<>();
-        List<Object[]> statsRows = orderRepository.aggregateCustomerOrderStats();
-        if (statsRows != null) {
-            for (Object[] row : statsRows) {
-                if (row[0] instanceof UUID cId && row[1] instanceof Number cnt && row[2] instanceof BigDecimal spent) {
-                    orderCountMap.put(cId, cnt.longValue());
-                    totalSpentMap.put(cId, spent);
+        if (!customerIds.isEmpty()) {
+            List<Object[]> statsRows = orderRepository.aggregateCustomerOrderStats(customerIds);
+            if (statsRows != null) {
+                for (Object[] row : statsRows) {
+                    if (row[0] instanceof UUID cId && row[1] instanceof Number cnt && row[2] instanceof BigDecimal spent) {
+                        orderCountMap.put(cId, cnt.longValue());
+                        totalSpentMap.put(cId, spent);
+                    }
                 }
             }
         }

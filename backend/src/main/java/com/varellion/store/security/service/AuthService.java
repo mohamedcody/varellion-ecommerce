@@ -1,5 +1,6 @@
 package com.varellion.store.security.service;
 
+import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.customer.service.CustomerService;
 import com.varellion.store.security.dto.AuthResponse;
 import com.varellion.store.security.dto.AuthResult;
@@ -13,6 +14,7 @@ import com.varellion.store.security.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -42,50 +45,20 @@ public class AuthService {
     @Value("${ADMIN_EMAILS:admin@varellion.com}")
     private String adminEmails;
 
-    @Transactional
+    @Transactional(noRollbackFor = {BadCredentialsException.class, LockedException.class})
     public AuthResult login(LoginRequest request) {
         String identifier = request.getIdentifier().trim();
         User user = userRepository.findByUsername(identifier)
                 .or(() -> userRepository.findByEmail(identifier))
                 .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
 
-        // Check if account is currently locked
-        if (user.getLockoutTime() != null) {
-            if (user.getLockoutTime().isAfter(LocalDateTime.now())) {
-                throw new LockedException("Account is temporarily locked due to multiple failed login attempts. Please try again after 15 minutes.");
-            } else {
-                // Lockout expired, reset lockout state
-                user.setLockoutTime(null);
-                user.setFailedAttempts(0);
-                userRepository.save(user);
-            }
-        }
-
-        // Validate password
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            int attempts = (user.getFailedAttempts() != null ? user.getFailedAttempts() : 0) + 1;
-            user.setFailedAttempts(attempts);
-
-            if (attempts >= MAX_FAILED_ATTEMPTS) {
-                user.setLockoutTime(LocalDateTime.now().plusMinutes(LOCKOUT_MINUTES));
-                userRepository.save(user);
-                log.warn("Account locked for user: {} due to {} failed attempts", user.getEmail(), attempts);
-                throw new LockedException("Account has been locked for 15 minutes due to 5 consecutive failed login attempts.");
-            }
-
-            userRepository.save(user);
-            // SECURITY FIX (F6): Uniform error message prevents account enumeration.
-            // Do NOT reveal remaining attempts count to the client.
-            throw new BadCredentialsException("Invalid username or password");
-        }
+        verifyPasswordWithLockout(user, request.getPassword());
 
         if (!user.isEnabled()) {
             throw new BadCredentialsException("Account is disabled. Please contact support.");
         }
 
-        // Reset failed attempts on successful login
-        user.setFailedAttempts(0);
-        user.setLockoutTime(null);
+        // Persist cleared failedAttempts / lockoutTime on successful login
         userRepository.save(user);
 
         // Auto-provision Customer profile upon successful login for non-admin accounts
@@ -110,8 +83,12 @@ public class AuthService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         String username = request.getUsername().trim();
+
+        if (isAdminEmail(email)) {
+            throw new BusinessException("لا يمكن التسجيل بهذا البريد الإلكتروني عبر التسجيل العام", HttpStatus.FORBIDDEN);
+        }
 
         if (userRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("Email is already registered: " + email);
@@ -155,7 +132,7 @@ public class AuthService {
         return new AuthResult(response, refreshToken);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {BadCredentialsException.class, LockedException.class})
     public AuthResult googleLogin(GoogleLoginRequest request) {
         GoogleIdentity identity = googleTokenVerifier.verify(request.getIdToken());
 
@@ -163,13 +140,13 @@ public class AuthService {
             throw new IllegalArgumentException("Google identity does not contain an email address");
         }
 
-        String email = identity.email().trim().toLowerCase();
+        String email = identity.email().trim().toLowerCase(Locale.ROOT);
 
         User user = userRepository.findByEmail(email)
                 .orElseGet(() -> {
                     String role = isAdminEmail(email) ? "ADMIN" : "USER";
                     String baseUsername = (identity.name() != null && !identity.name().isBlank())
-                            ? identity.name().replaceAll("[^a-zA-Z0-9_]", "_").toLowerCase()
+                            ? identity.name().replaceAll("[^a-zA-Z0-9_]", "_").toLowerCase(Locale.ROOT)
                             : email.split("@")[0];
                     String username = baseUsername + "_" + (int) (Math.random() * 10000);
 
@@ -187,6 +164,20 @@ public class AuthService {
 
         if (!user.isEnabled()) {
             throw new BadCredentialsException("Account is disabled. Please contact support.");
+        }
+
+        ensureNotLocked(user);
+
+        if (!user.isEmailVerified()) {
+            if (isAdminEmail(email) || "ADMIN".equalsIgnoreCase(user.getRole())) {
+                throw new BusinessException("لا يمكن ربط هذا الحساب الإداري غير الموثق عبر Google. يرجى التواصل مع إدارة النظام.", HttpStatus.CONFLICT);
+            }
+            if (request.getPassword() == null || request.getPassword().isBlank()) {
+                throw new BusinessException("يوجد حساب مسجل مسبقاً بهذا البريد الإلكتروني. يرجى إدخال كلمة المرور لتأكيد الملكية وربط حساب Google.", HttpStatus.CONFLICT);
+            }
+            verifyPasswordWithLockout(user, request.getPassword());
+            user.setEmailVerified(true);
+            userRepository.save(user);
         }
 
         // Auto-provision Customer profile upon Google Login for customer accounts
@@ -255,12 +246,49 @@ public class AuthService {
         return new AuthResult(authResponse, newRefreshToken);
     }
 
+    private void ensureNotLocked(User user) {
+        if (user.getLockoutTime() != null) {
+            if (user.getLockoutTime().isAfter(LocalDateTime.now())) {
+                throw new LockedException("Account is temporarily locked due to multiple failed login attempts. Please try again after 15 minutes.");
+            } else {
+                user.setLockoutTime(null);
+                user.setFailedAttempts(0);
+                userRepository.save(user);
+            }
+        }
+    }
+
+    private void verifyPasswordWithLockout(User user, String rawPassword) {
+        ensureNotLocked(user);
+
+        if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
+            int attempts = (user.getFailedAttempts() != null ? user.getFailedAttempts() : 0) + 1;
+            user.setFailedAttempts(attempts);
+
+            if (attempts >= MAX_FAILED_ATTEMPTS) {
+                user.setLockoutTime(LocalDateTime.now().plusMinutes(LOCKOUT_MINUTES));
+                userRepository.save(user);
+                log.warn("Account locked for user: {} due to {} failed attempts", user.getEmail(), attempts);
+                throw new LockedException("Account has been locked for 15 minutes due to 5 consecutive failed login attempts.");
+            }
+
+            userRepository.save(user);
+            // SECURITY FIX (F6): Uniform error message prevents account enumeration.
+            // Do NOT reveal remaining attempts count to the client.
+            throw new BadCredentialsException("Invalid username or password");
+        }
+
+        user.setFailedAttempts(0);
+        user.setLockoutTime(null);
+    }
+
     private boolean isAdminEmail(String email) {
-        if (adminEmails == null || adminEmails.isBlank()) {
+        if (email == null || email.isBlank() || adminEmails == null || adminEmails.isBlank()) {
             return false;
         }
         return Arrays.stream(adminEmails.split(","))
                 .map(String::trim)
+                .filter(admin -> !admin.isEmpty())
                 .anyMatch(admin -> admin.equalsIgnoreCase(email));
     }
 }

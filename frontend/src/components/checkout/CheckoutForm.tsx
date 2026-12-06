@@ -13,7 +13,9 @@ import {
   validateCheckoutForm,
 } from '@/lib/validations/checkout';
 import { PaymentMethod } from '@/types';
+import { isOnlinePaymentEnabled } from '@/config/payments';
 import { customerService } from '@/services/customer';
+import { normalizeEgyptianPhone } from '@/lib/utils/phone';
 import { User, Phone, MapPin, FileText, CheckCircle2, Loader2, ShieldCheck, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
@@ -59,10 +61,9 @@ export function CheckoutForm({
         try {
           const profile = await customerService.getProfile();
           if (isMounted && profile) {
-            if (profile.fullName) {
-              setCustomerName(profile.fullName);
-            } else if (user?.username) {
-              setCustomerName(user.username);
+            // Prefill fullName only if it contains at least two parts (valid full name)
+            if (profile.fullName && profile.fullName.trim().split(/\s+/).filter(Boolean).length >= 2) {
+              setCustomerName(profile.fullName.trim());
             }
 
             if (profile.phoneNumber) {
@@ -84,12 +85,8 @@ export function CheckoutForm({
             }
           }
         } catch {
-          if (isMounted && user?.username && !customerName) {
-            setCustomerName(user.username);
-          }
+          // If profile fetch fails, leave name editable without pre-filling single-word username
         }
-      } else if (user?.username && !customerName) {
-        setCustomerName(user.username);
       }
     }
 
@@ -100,19 +97,25 @@ export function CheckoutForm({
     };
   }, [isAuthenticated, user]);
 
+  const onlinePaymentEnabled = isOnlinePaymentEnabled();
+  const effectivePaymentMethod: PaymentMethod = onlinePaymentEnabled ? paymentMethod : 'CASH_ON_DELIVERY';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const normalizedPhone = normalizeEgyptianPhone(customerPhone);
+    const normalizedAltPhone = alternativePhone ? normalizeEgyptianPhone(alternativePhone) : undefined;
+
     const formValues: CheckoutFormValues = {
-      customerName,
-      customerPhone,
-      alternativePhone: alternativePhone || undefined,
+      customerName: customerName.trim(),
+      customerPhone: normalizedPhone,
+      alternativePhone: normalizedAltPhone,
       shippingGovernorate: selectedGovernorate,
       shippingCityArea,
       shippingDetailedAddress,
-      paymentMethod,
+      paymentMethod: effectivePaymentMethod,
       customerNotes: customerNotes || undefined,
-      saveAddress: isAuthenticated ? saveAddress : false,
+      saveAddress: saveAddress,
     };
 
     const validation = validateCheckoutForm(formValues);
@@ -170,14 +173,6 @@ export function CheckoutForm({
               <User className="h-4 w-4 text-primary" aria-hidden="true" />
               <span>بيانات المستلم والتواصل</span>
             </CardTitle>
-            {!isAuthenticated && (
-              <Link
-                href="/login?redirect=/checkout"
-                className="text-xs text-primary hover:underline font-semibold"
-              >
-                لديك حساب؟ تسجيل الدخول
-              </Link>
-            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-4 pt-4">
@@ -379,7 +374,7 @@ export function CheckoutForm({
       <Card className="border border-border/80 bg-card shadow-xs">
         <CardContent className="pt-5">
           <PaymentMethodSelector
-            value={paymentMethod}
+            value={effectivePaymentMethod}
             onChange={setPaymentMethod}
             disabled={isSubmitting}
           />
@@ -400,7 +395,7 @@ export function CheckoutForm({
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
               <span>جاري معالجة طلبك بأمان…</span>
             </>
-          ) : paymentMethod === 'CARD' ? (
+          ) : effectivePaymentMethod === 'CARD' ? (
             <>
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
               <span>
@@ -419,7 +414,7 @@ export function CheckoutForm({
         <p className="text-[11px] text-muted-foreground text-center mt-2 flex items-center justify-center gap-1">
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
           <span>
-            {paymentMethod === 'CARD'
+            {effectivePaymentMethod === 'CARD'
               ? 'سيتم نقلك لصفحة البنك المشفرة 3D Secure لإتمام الدفع بفيزا أو ماستركارد أو ميزة أو المحافظ.'
               : 'بالضغط على تأكيد الطلب، فإنك تؤكد رغبتك في الشراء والدفع نقداً عند استلام ومعاينة الشحنة.'}
           </span>

@@ -1,6 +1,7 @@
 import { CustomerAddress } from '@/types';
+import { normalizeEgyptianPhone, isValidEgyptianMobile, EGYPTIAN_PHONE_REGEX } from '@/lib/utils/phone';
 
-export const EGYPTIAN_PHONE_REGEX = /^$|^01[0125][0-9]{8}$/;
+export { EGYPTIAN_PHONE_REGEX };
 
 export interface ProfileFormValues {
   fullName: string;
@@ -22,8 +23,8 @@ export function validateProfile(values: ProfileFormValues): Record<string, strin
     errors.fullName = 'الاسم طويل جداً (الحد الأقصى 150 حرفاً)';
   }
 
-  const phone = values.phoneNumber?.trim() || '';
-  if (phone && !EGYPTIAN_PHONE_REGEX.test(phone)) {
+  const rawPhone = values.phoneNumber?.trim() || '';
+  if (rawPhone && !isValidEgyptianMobile(rawPhone)) {
     errors.phoneNumber = 'رقم موبايل مصري غير صحيح (يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015 ويتكون من 11 رقماً)';
   }
 

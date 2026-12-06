@@ -4,6 +4,7 @@ import com.varellion.store.catalog.controller.ProductController;
 import com.varellion.store.catalog.dto.PagedProductsResponse;
 import com.varellion.store.catalog.dto.ProductDto;
 import com.varellion.store.catalog.dto.ProductImageDto;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.service.ProductService;
 import com.varellion.store.common.exception.GlobalExceptionHandler;
 import com.varellion.store.common.exception.ResourceNotFoundException;
@@ -25,6 +26,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -63,6 +65,7 @@ class ProductControllerTest {
                 16,
                 true,
                 List.of(new ProductImageDto(UUID.randomUUID(), "https://images.example.com/w1.jpg", true, 1)),
+                List.of(new ProductSpecificationDto("اللون", "Color", "أخضر زمردي", "Emerald Green")),
                 OffsetDateTime.now()
         );
     }
@@ -78,7 +81,7 @@ class ProductControllerTest {
                 20
         );
 
-        when(productService.getProducts(eq("watches"), eq("ساعة"), eq("price-asc"), eq(0), eq(20)))
+        when(productService.getProducts(eq("watches"), eq("ساعة"), eq("price-asc"), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/api/products")
@@ -92,7 +95,33 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.products[0].sku").value("VAR-W-01"))
                 .andExpect(jsonPath("$.data.products[0].availableStock").value(16))
+                .andExpect(jsonPath("$.data.products[0].specifications[0].labelAr").value("اللون"))
                 .andExpect(jsonPath("$.data.totalElements").value(1));
+    }
+
+    @Test
+    @DisplayName("GET /api/products?inStock=true - Should pass Boolean.TRUE as inStock filter")
+    void shouldPassInStockTrueFilter() throws Exception {
+        PagedProductsResponse response = new PagedProductsResponse(
+                List.of(sampleProduct),
+                1L,
+                1,
+                0,
+                20
+        );
+
+        when(productService.getProducts(isNull(), isNull(), isNull(), eq(Boolean.TRUE), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/api/products")
+                        .param("inStock", "true")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.products[0].sku").value("VAR-W-01"))
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+
+        verify(productService).getProducts(isNull(), isNull(), isNull(), eq(Boolean.TRUE), eq(0), eq(20));
     }
 
     @Test
@@ -106,7 +135,8 @@ class ProductControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.sku").value("VAR-W-01"))
-                .andExpect(jsonPath("$.data.price").value(1850.00));
+                .andExpect(jsonPath("$.data.price").value(1850.00))
+                .andExpect(jsonPath("$.data.specifications[0].valueEn").value("Emerald Green"));
     }
 
     @Test

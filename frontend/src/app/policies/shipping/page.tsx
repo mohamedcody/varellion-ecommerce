@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Truck, ShieldCheck, Clock, MapPin, ArrowRight } from 'lucide-react';
+import { Truck, ShieldCheck, Clock, MapPin, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 
@@ -18,17 +18,17 @@ export default function ShippingPolicyPage() {
           <Link href="/" className="hover:text-foreground transition-colors">
             الرئيسية
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="text-foreground font-semibold">سياسة الشحن والتوصيل</span>
         </nav>
 
         {/* Header */}
         <div className="border-b border-border/60 pb-6 mb-8">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#876725] bg-[#FAF4E8] px-3 py-1 rounded-full border border-[#C5A059]/30 mb-3">
-            <Truck className="h-3.5 w-3.5 text-[#C5A059]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-gold-700 bg-gold-100 px-3 py-1 rounded-full border border-gold-500/30 mb-3">
+            <Truck className="h-3.5 w-3.5 text-gold-500" aria-hidden="true" />
             <span>تغطية معتمدة لـ 27 محافظة مصرية</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
             سياسة ومواعيد الشحن والتوصيل
           </h1>
           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
@@ -41,7 +41,7 @@ export default function ShippingPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <Clock className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>مواعيد وفترات التوصيل</span>
               </CardTitle>
             </CardHeader>
@@ -61,7 +61,7 @@ export default function ShippingPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <MapPin className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>جدول مصاريف الشحن الرسمية للمحافظات</span>
               </CardTitle>
             </CardHeader>
@@ -93,7 +93,7 @@ export default function ShippingPolicyPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-                ✨ <strong className="text-foreground">شحن مجاني:</strong> يحصل العميل تلقائياً على شحن مجاني لكافة محافظات مصر عند وصول إجمالي قيمة المشتريات إلى <span className="text-foreground font-bold tabular-nums">2,000 ج.م</span> أو أكثر.
+                ✨ <strong className="text-foreground">شحن مجاني:</strong> يحصل العميل تلقائياً على شحن مجاني لكافة محافظات مصر عند وصول إجمالي قيمة المشتريات إلى <span className="text-foreground font-bold tabular-nums">2,500 ج.م</span> أو أكثر.
               </p>
             </CardContent>
           </Card>
@@ -101,7 +101,7 @@ export default function ShippingPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>ميزة المعاينة قبل الاستلام والدفع (Inspection First)</span>
               </CardTitle>
             </CardHeader>
@@ -118,7 +118,7 @@ export default function ShippingPolicyPage() {
           <Link href="/products">
             <Button variant="outline" className="gap-2 text-xs font-bold">
               <span>تصفح مجموعات المنتجات الفاخرة</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
           </Link>
         </div>

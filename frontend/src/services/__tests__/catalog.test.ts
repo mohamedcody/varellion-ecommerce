@@ -31,6 +31,20 @@ describe('catalogService & mapProductDto', () => {
           displayOrder: 1,
         },
       ],
+      specifications: [
+        {
+          labelAr: 'لون المينا',
+          labelEn: 'Dial Color',
+          valueAr: 'أخضر زمردي',
+          valueEn: 'Emerald Green',
+        },
+        {
+          labelAr: '',
+          labelEn: 'Invalid',
+          valueAr: 'ignored',
+          valueEn: 'ignored',
+        },
+      ],
       createdAt: '2026-10-31T10:00:00Z',
     };
 
@@ -44,6 +58,14 @@ describe('catalogService & mapProductDto', () => {
     expect(product.category?.slug).toBe('watches');
     expect(product.images).toHaveLength(1);
     expect(product.images[0].isMain).toBe(true);
+    expect(product.specifications).toEqual([
+      {
+        labelAr: 'لون المينا',
+        labelEn: 'Dial Color',
+        valueAr: 'أخضر زمردي',
+        valueEn: 'Emerald Green',
+      },
+    ]);
   });
 
   it('mapProductDto correctly maps DTO when only availableStock is present (no internal stock counts)', () => {
@@ -64,6 +86,7 @@ describe('catalogService & mapProductDto', () => {
     expect(product.availableStock).toBe(12);
     expect(product.stockQuantity).toBe(12);
     expect(product.reservedQuantity).toBe(0);
+    expect(product.specifications).toEqual([]);
   });
 
   it('getCategories calls /categories and returns category array', async () => {

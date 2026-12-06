@@ -16,9 +16,14 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class DashboardSummaryDto {
     private BigDecimal totalRevenue;
+    private BigDecimal realizedRevenue;
+    private BigDecimal pipelineRevenue;
+    private BigDecimal grossOrderVolume;
     private long totalOrders;
     private long pendingOrders;
     private long deliveredOrders;
+    private long returnedOrders;
+    private long exchangedOrders;
     private long lowStockProductsCount;
     private long totalCustomers;
 }

@@ -61,6 +61,8 @@ function getActiveStepIndex(status: OrderStatus): number {
     case 'SHIPPED':
       return 2;
     case 'DELIVERED':
+    case 'RETURNED':
+    case 'EXCHANGED':
       return 3;
     default:
       return 0;
@@ -69,8 +71,15 @@ function getActiveStepIndex(status: OrderStatus): number {
 
 export function OrderTrackingTimeline({ status, createdAt, updatedAt, governorate, statusHistory = [] }: OrderTrackingTimelineProps) {
   const isDelivered = status === 'DELIVERED';
+  const isReturned = status === 'RETURNED';
+  const isExchanged = status === 'EXCHANGED';
+  const isPostDelivery = isDelivered || isReturned || isExchanged;
   const isCancelled = status === 'CANCELLED' || status === 'EXPIRED';
-  const isFailed = status === 'DELIVERY_FAILED' || status === 'RETURNED';
+  const isFailed = status === 'DELIVERY_FAILED';
+  const hasDeliveredInHistory = (statusHistory ?? []).some(
+    (h) => h.newStatus?.trim().toUpperCase() === 'DELIVERED'
+  );
+  const wasDelivered = isDelivered || isExchanged || (isReturned && (statusHistory.length === 0 || hasDeliveredInHistory));
   const activeIndex = getActiveStepIndex(status);
 
   // Formatted date with safety check against invalid/empty createdAt
@@ -149,12 +158,38 @@ export function OrderTrackingTimeline({ status, createdAt, updatedAt, governorat
         </div>
       )}
 
+      {isReturned && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center gap-2"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>تم استرجاع الطلب بنجاح وفق سياسة الضمان والاسترجاع.</span>
+        </div>
+      )}
+
+      {isExchanged && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs font-semibold flex items-center gap-2"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>تم استبدال الطلب بنجاح وفق سياسة الضمان والاستبدال.</span>
+        </div>
+      )}
+
       {/* Main Horizontal/Vertical Stepper (Semantic Ordered List for Screen Readers) */}
       <div className="relative">
         <ol role="list" aria-label="مراحل تتبع الطلب" className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-2">
           {TRACKING_STEPS.map((step, index) => {
-            const isCompleted = !isCancelled && (isDelivered ? index <= activeIndex : index < activeIndex);
-            const isCurrent = !isCancelled && !isDelivered && index === activeIndex;
+            const isCompleted =
+              !isCancelled &&
+              (isPostDelivery
+                ? wasDelivered
+                  ? index <= activeIndex
+                  : index < activeIndex
+                : index < activeIndex);
+            const isCurrent = !isCancelled && !isPostDelivery && index === activeIndex;
             const Icon = step.icon;
             const stepTimestamp = getStepTimestamp(step.id);
 
@@ -253,7 +288,13 @@ export function OrderTrackingTimeline({ status, createdAt, updatedAt, governorat
             </span>
           </span>
           <span className="text-[11px] bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-full self-start sm:self-auto">
-            المعاينة متاحة مع المندوب قبل السداد
+            {isReturned
+              ? 'تم استرجاع الطلب'
+              : isExchanged
+              ? 'تم استبدال الطلب'
+              : isCancelled
+              ? 'طلب غير نشط'
+              : 'المعاينة متاحة مع المندوب قبل السداد'}
           </span>
         </div>
       )}

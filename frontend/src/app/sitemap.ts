@@ -17,20 +17,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let products = mockProducts;
   let categories = mockCategories;
 
-  try {
-    const [productRes, categoryRes] = await Promise.all([
-      catalogService.getProducts({ limit: 200 }),
-      catalogService.getCategories(),
-    ]);
+  if (process.env.NODE_ENV !== 'test') {
+    try {
+      const [productRes, categoryRes] = await Promise.all([
+        catalogService.getProducts({ limit: 200 }),
+        catalogService.getCategories(),
+      ]);
 
-    if (productRes && productRes.products && productRes.products.length > 0) {
-      products = productRes.products;
+      if (productRes && productRes.products && productRes.products.length > 0) {
+        products = productRes.products;
+      }
+      if (categoryRes && categoryRes.length > 0) {
+        categories = categoryRes;
+      }
+    } catch (_error) {
+      // Graceful offline fallback during static build pre-rendering
     }
-    if (categoryRes && categoryRes.length > 0) {
-      categories = categoryRes;
-    }
-  } catch (_error) {
-    // Graceful offline fallback during static build pre-rendering
   }
 
   // 1. Static Core Route Pages
@@ -87,12 +89,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const productRoutes: MetadataRoute.Sitemap = products
     .filter((product) => product.isActive !== false)
     .map((product) => {
+      const canonicalSlug = product.slug || product.sku || product.productId;
       const imageUrls = product.images
         ? product.images.map((img) => img.imageUrl).filter(Boolean)
         : [];
 
       return {
-        url: `${baseUrl}/products/${encodeURIComponent(product.slug)}`,
+        url: `${baseUrl}/products/${encodeURIComponent(canonicalSlug)}`,
         lastModified: currentDate,
         changeFrequency: 'weekly',
         priority: 0.8,

@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { siteConfig } from '@/config/site';
 import {
   ShieldCheck,
@@ -13,6 +16,13 @@ import {
 } from 'lucide-react';
 
 export function Footer() {
+  const pathname = usePathname();
+
+  // Completely isolate admin dashboard from public consumer footer
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
   return (
     <footer className="w-full border-t border-obsidian-800 bg-obsidian-950 text-white" aria-labelledby="footer-heading">
       <h2 id="footer-heading" className="sr-only">
@@ -71,11 +81,11 @@ export function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-950 text-gold-500 font-serif font-black text-xl shadow-xs border border-gold-500/40">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-950 text-gold-500 font-cinzel font-black text-xl shadow-xs border border-gold-500/40">
                 V
               </span>
               <div>
-                <span className="font-serif font-black text-xl tracking-[0.14em] text-white">
+                <span className="font-cinzel font-black text-xl tracking-[0.14em] text-white">
                   VARELLION
                 </span>
                 <span lang="fr" className="block text-[9px] uppercase font-bold tracking-[0.24em] text-gold-500">

@@ -1,4 +1,4 @@
-import { Order, OrderStatus } from '@/types';
+import { Order, OrderStatus, OrderStatusCountDto, ApiResponse } from '@/types';
 import { requestApi } from './api';
 
 export interface PagedOrdersResponse {
@@ -29,7 +29,7 @@ export const PERMITTED_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> =
     PREPARING: ['SHIPPED', 'CANCELLED'],
     SHIPPED: ['DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'CANCELLED'],
     DELIVERY_FAILED: ['SHIPPED', 'DELIVERED', 'RETURNED', 'CANCELLED'],
-    DELIVERED: [],
+    DELIVERED: ['RETURNED', 'EXCHANGED'],
     CANCELLED: [],
     EXPIRED: [],
     RETURNED: [],
@@ -151,5 +151,13 @@ export const adminOrdersService = {
       }
     );
     return (res as { data?: Order }).data ?? (res as Order);
+  },
+
+  async getOrderStatusStatistics(): Promise<OrderStatusCountDto> {
+    const res = await requestApi<ApiResponse<OrderStatusCountDto> | OrderStatusCountDto>(
+      '/admin/orders/statistics',
+      { method: 'GET' }
+    );
+    return (res as ApiResponse<OrderStatusCountDto>).data ?? (res as OrderStatusCountDto);
   },
 };

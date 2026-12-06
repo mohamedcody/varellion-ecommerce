@@ -39,8 +39,7 @@ public class OrderResponseDto {
     private BigDecimal shippingFee;
     private BigDecimal totalAmount;
 
-    @Builder.Default
-    private String paymentMethod = "CASH_ON_DELIVERY";
+    private String paymentMethod;
 
     // Lifecycle statuses
     private OrderStatus orderStatus;

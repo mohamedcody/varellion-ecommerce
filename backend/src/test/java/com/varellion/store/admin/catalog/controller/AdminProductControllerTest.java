@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.varellion.store.admin.catalog.dto.*;
 import com.varellion.store.admin.catalog.service.AdminProductService;
 import com.varellion.store.catalog.dto.ProductImageDto;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.DisplayName;
@@ -14,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +47,7 @@ class AdminProductControllerTest {
     private AdminProductDto buildSampleProductDto() {
         return AdminProductDto.builder()
                 .productId(UUID.randomUUID())
+                .version(0L)
                 .categoryId(UUID.randomUUID())
                 .categorySlug("luxury-watches")
                 .categoryNameAr("ساعات يد فاخرة")
@@ -59,6 +62,7 @@ class AdminProductControllerTest {
                 .availableStock(13)
                 .isActive(true)
                 .images(List.of(new ProductImageDto(UUID.randomUUID(), "https://varellion.com/images/watch-emerald-main.jpg", true, 0)))
+                .specifications(List.of(new ProductSpecificationDto("اللون", "Color", "زمردي", "Emerald")))
                 .createdAt(OffsetDateTime.now())
                 .updatedAt(OffsetDateTime.now())
                 .build();
@@ -264,6 +268,7 @@ class AdminProductControllerTest {
                 .costPrice(new BigDecimal("2600.00"))
                 .stockQuantity(12)
                 .isActive(true)
+                .version(0L)
                 .build();
 
         AdminProductDto updated = buildSampleProductDto();
@@ -297,6 +302,7 @@ class AdminProductControllerTest {
                 .costPrice(new BigDecimal("2600.00"))
                 .stockQuantity(1)
                 .isActive(true)
+                .version(0L)
                 .build();
 
         when(adminProductService.updateProduct(eq(productId), any(UpdateProductRequest.class)))
@@ -307,5 +313,213 @@ class AdminProductControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("لا يمكن تقليل كمية المخزون عن الكمية المحجوزة للطلبات الحالية"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/products/{id} returns 400 when version is missing")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void updateProduct_MissingVersion_Returns400() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UpdateProductRequest request = UpdateProductRequest.builder()
+                .categoryId(UUID.randomUUID())
+                .nameAr("ساعة محدثة")
+                .nameEn("Updated Watch")
+                .sku("VAR-WAT-001")
+                .price(new BigDecimal("5200.00"))
+                .costPrice(new BigDecimal("2600.00"))
+                .stockQuantity(12)
+                .isActive(true)
+                .build();
+
+        mockMvc.perform(put("/api/admin/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.version").exists());
+    }
+
+    @Test
+    @DisplayName("PUT /api/admin/products/{id} returns 409 Conflict when version is stale")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void updateProduct_VersionConflict_Returns409() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UpdateProductRequest request = UpdateProductRequest.builder()
+                .categoryId(UUID.randomUUID())
+                .nameAr("ساعة محدثة")
+                .nameEn("Updated Watch")
+                .sku("VAR-WAT-001")
+                .price(new BigDecimal("5200.00"))
+                .costPrice(new BigDecimal("2600.00"))
+                .stockQuantity(12)
+                .isActive(true)
+                .version(0L)
+                .build();
+
+        when(adminProductService.updateProduct(eq(productId), any(UpdateProductRequest.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException("Product", productId));
+
+        mockMvc.perform(put("/api/admin/products/{id}", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("تم تعديل البيانات بواسطة مستخدم أو عملية أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/admin/products/{id}/stock adjusts stock and returns 200 OK")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void adjustProductStock_ValidPayload_Returns200() throws Exception {
+        UUID productId = UUID.randomUUID();
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(5)
+                .expectedVersion(0L)
+                .reason("توريد شحنة جديدة")
+                .build();
+
+        AdminProductDto updated = buildSampleProductDto();
+        updated.setProductId(productId);
+        updated.setStockQuantity(20);
+        updated.setAvailableStock(18);
+        updated.setVersion(1L);
+
+        when(adminProductService.adjustProductStock(eq(productId), any(StockAdjustmentRequest.class))).thenReturn(updated);
+
+        mockMvc.perform(patch("/api/admin/products/{id}/stock", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.stockQuantity").value(20))
+                .andExpect(jsonPath("$.data.version").value(1));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/admin/products/{id}/stock returns 400 when delta is zero")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void adjustProductStock_ZeroDelta_Returns400() throws Exception {
+        UUID productId = UUID.randomUUID();
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(0)
+                .expectedVersion(0L)
+                .reason("اختبار")
+                .build();
+
+        mockMvc.perform(patch("/api/admin/products/{id}/stock", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.deltaNonZero").exists());
+    }
+
+    @Test
+    @DisplayName("PATCH /api/admin/products/{id}/stock returns 400 when reason is blank")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void adjustProductStock_BlankReason_Returns400() throws Exception {
+        UUID productId = UUID.randomUUID();
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(3)
+                .expectedVersion(0L)
+                .reason("   ")
+                .build();
+
+        mockMvc.perform(patch("/api/admin/products/{id}/stock", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.reason").exists());
+    }
+
+    @Test
+    @DisplayName("PATCH /api/admin/products/{id}/stock returns 409 Conflict when version is stale")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void adjustProductStock_VersionConflict_Returns409() throws Exception {
+        UUID productId = UUID.randomUUID();
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(3)
+                .expectedVersion(0L)
+                .reason("جرد")
+                .build();
+
+        when(adminProductService.adjustProductStock(eq(productId), any(StockAdjustmentRequest.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException("Product", productId));
+
+        mockMvc.perform(patch("/api/admin/products/{id}/stock", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("تم تعديل البيانات بواسطة مستخدم أو عملية أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/admin/products/{id}/stock with Customer role returns 403 Forbidden")
+    @WithMockUser(username = "customer@varellion.com", roles = {"USER"})
+    void adjustProductStock_CustomerRole_Returns403() throws Exception {
+        UUID productId = UUID.randomUUID();
+        StockAdjustmentRequest request = StockAdjustmentRequest.builder()
+                .delta(3)
+                .expectedVersion(0L)
+                .reason("جرد")
+                .build();
+
+        mockMvc.perform(patch("/api/admin/products/{id}/stock", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST /api/admin/products with specifications returns 201 and echoes specifications")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void createProduct_WithSpecifications_Returns201() throws Exception {
+        UUID categoryId = UUID.randomUUID();
+        ProductSpecificationDto spec = new ProductSpecificationDto("الضمان", "Warranty", "معاينة قبل الدفع", "Inspection before payment");
+        CreateProductRequest request = CreateProductRequest.builder()
+                .categoryId(categoryId)
+                .nameAr("ساعة فاخرة")
+                .nameEn("Luxury Watch")
+                .price(new BigDecimal("3500.00"))
+                .costPrice(new BigDecimal("1800.00"))
+                .stockQuantity(10)
+                .sku("VAR-WAT-SPEC-01")
+                .isActive(true)
+                .specifications(List.of(spec))
+                .build();
+
+        AdminProductDto created = buildSampleProductDto();
+        created.setSku("VAR-WAT-SPEC-01");
+        created.setSpecifications(List.of(spec));
+        when(adminProductService.createProduct(any(CreateProductRequest.class))).thenReturn(created);
+
+        mockMvc.perform(post("/api/admin/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.specifications[0].labelAr").value("الضمان"))
+                .andExpect(jsonPath("$.data.specifications[0].valueEn").value("Inspection before payment"));
+    }
+
+    @Test
+    @DisplayName("POST /api/admin/products with blank specification field returns 400 Bad Request")
+    @WithMockUser(username = "admin@varellion.com", roles = {"ADMIN"})
+    void createProduct_BlankSpecification_Returns400() throws Exception {
+        CreateProductRequest request = CreateProductRequest.builder()
+                .categoryId(UUID.randomUUID())
+                .nameAr("ساعة فاخرة")
+                .nameEn("Luxury Watch")
+                .price(new BigDecimal("3500.00"))
+                .costPrice(new BigDecimal("1800.00"))
+                .stockQuantity(10)
+                .sku("VAR-WAT-SPEC-02")
+                .isActive(true)
+                .specifications(List.of(new ProductSpecificationDto(" ", "Color", "أسود", "Black")))
+                .build();
+
+        mockMvc.perform(post("/api/admin/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors['specifications[0].labelAr']").exists());
     }
 }

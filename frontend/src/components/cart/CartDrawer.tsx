@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { useRouter, usePathname } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
@@ -14,7 +15,10 @@ import {
   Trash2,
   ArrowLeft,
   PackageOpen,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
+import { FREE_SHIPPING_THRESHOLD } from '@/data/shippingZones';
 
 export function CartDrawer() {
   const {
@@ -27,6 +31,11 @@ export function CartDrawer() {
     removeItem,
   } = useCart();
   const router = useRouter();
+  const pathname = usePathname();
+
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
 
   const handleCheckoutClick = () => {
     closeCart();
@@ -88,9 +97,11 @@ export function CartDrawer() {
                     aria-label={`عرض تفاصيل ${item.product.nameAr}`}
                   >
                     {mainImg?.imageUrl ? (
-                      <img
+                      <Image
                         src={mainImg.imageUrl}
                         alt={mainImg.altAr || item.product.nameAr}
+                        fill
+                        sizes="80px"
                         className="h-full w-full object-cover object-center"
                         loading="lazy"
                       />
@@ -183,6 +194,36 @@ export function CartDrawer() {
 
           {/* Drawer Footer: Subtotal & Actions */}
           <div className="border-t border-border bg-card p-6 space-y-4 shadow-lg">
+            {/* Free Shipping Progress Indicator (FIND-10) */}
+            {(() => {
+              const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+              const progress = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
+              const isFree = subtotal >= FREE_SHIPPING_THRESHOLD;
+              return (
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    {isFree ? (
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        تهانينا! طلبيتك مؤهلة للشحن المجاني
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground font-medium text-[11px]">
+                        أضف بـ <strong className="text-foreground font-bold">{remaining.toLocaleString('ar-EG')} ج.م</strong> إضافية للحصول على <strong className="text-primary font-bold">شحن مجاني</strong>
+                      </span>
+                    )}
+                    <span className="font-bold text-xs tabular-nums text-foreground">{progress}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
+                    <div
+                      className="h-full bg-gradient-to-l from-primary to-gold-500 transition-all duration-500 rounded-full"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Subtotal Display */}
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-semibold text-muted-foreground">

@@ -262,4 +262,120 @@ class OrderControllerTest {
         org.mockito.Mockito.verify(orderService, org.mockito.Mockito.times(1))
                 .createOrder(eq("customer@varellion.com"), any());
     }
+
+    @Test
+    @DisplayName("POST /api/orders: Null principal returns 401 Unauthorized and never calls OrderService")
+    void createOrder_NullPrincipal_Returns401AndNeverCallsService() throws Exception {
+        HandlerMethodArgumentResolver nullPrincipalResolver = new HandlerMethodArgumentResolver() {
+            @Override
+            public boolean supportsParameter(MethodParameter parameter) {
+                return parameter.hasParameterAnnotation(AuthenticationPrincipal.class);
+            }
+
+            @Override
+            public Object resolveArgument(MethodParameter parameter,
+                                          ModelAndViewContainer mavContainer,
+                                          NativeWebRequest webRequest,
+                                          WebDataBinderFactory binderFactory) {
+                return null;
+            }
+        };
+
+        MockMvc unauthenticatedMockMvc = MockMvcBuilders.standaloneSetup(orderController)
+                .setCustomArgumentResolvers(nullPrincipalResolver)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        UUID prodId = UUID.randomUUID();
+        String jsonPayload = """
+            {
+              "customerName": "أحمد محمود",
+              "customerPhone": "01012345678",
+              "shippingGovernorate": "القاهرة",
+              "shippingCityArea": "المعادي",
+              "shippingDetailedAddress": "شارع 9، برج الصفا",
+              "paymentMethod": "CASH_ON_DELIVERY",
+              "items": [
+                {
+                  "productId": "%s",
+                  "quantity": 1
+                }
+              ]
+            }
+        """.formatted(prodId);
+
+        unauthenticatedMockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonPayload))
+                .andExpect(status().isUnauthorized());
+
+        org.mockito.Mockito.verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @DisplayName("POST /api/orders: Accepts CARD, INSTAPAY, VODAFONE_CASH and null paymentMethod")
+    void createOrder_ValidPaymentMethods_Returns201() throws Exception {
+        UUID prodId = UUID.randomUUID();
+        for (String method : List.of("\"CARD\"", "\"INSTAPAY\"", "\"VODAFONE_CASH\"", "null")) {
+            sampleResponse.setPaymentMethod("null".equals(method) ? "CASH_ON_DELIVERY" : method.replace("\"", ""));
+            String jsonPayload = """
+                {
+                  "customerName": "أحمد محمود",
+                  "customerPhone": "01012345678",
+                  "shippingGovernorate": "القاهرة",
+                  "shippingCityArea": "المعادي",
+                  "shippingDetailedAddress": "شارع 9، برج الصفا",
+                  "paymentMethod": %s,
+                  "items": [
+                    {
+                      "productId": "%s",
+                      "quantity": 1
+                    }
+                  ]
+                }
+            """.formatted(method, prodId);
+
+            when(orderService.createOrder(eq("customer@varellion.com"), any()))
+                    .thenReturn(sampleResponse);
+
+            mockMvc.perform(post("/api/orders")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(jsonPayload))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.success").value(true));
+        }
+    }
+
+    @Test
+    @DisplayName("POST /api/orders: Rejects UNKNOWN and ONLINE_CARD payment methods with 400 Bad Request")
+    void createOrder_InvalidOrUnknownPaymentMethod_Returns400() throws Exception {
+        UUID prodId = UUID.randomUUID();
+        for (String badMethod : List.of("UNKNOWN", "ONLINE_CARD")) {
+            String jsonPayload = """
+                {
+                  "customerName": "أحمد محمود",
+                  "customerPhone": "01012345678",
+                  "shippingGovernorate": "القاهرة",
+                  "shippingCityArea": "المعادي",
+                  "shippingDetailedAddress": "شارع 9، برج الصفا",
+                  "paymentMethod": "%s",
+                  "items": [
+                    {
+                      "productId": "%s",
+                      "quantity": 1
+                    }
+                  ]
+                }
+            """.formatted(badMethod, prodId);
+
+            mockMvc.perform(post("/api/orders")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(jsonPayload))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.validationErrors.paymentMethod").value("طريقة الدفع غير صالحة"));
+        }
+
+        org.mockito.Mockito.verifyNoInteractions(orderService);
+    }
 }

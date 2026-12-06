@@ -36,12 +36,14 @@ export const authService = {
 
   /**
    * Authenticate customer via Google ID Token
-   * POST /api/auth/google with { idToken }
+   * POST /api/auth/google with { idToken } or { idToken, password } during account-linking challenge
    */
-  async googleLogin(idToken: string): Promise<AuthResponse> {
+  async googleLogin(idToken: string, password?: string): Promise<AuthResponse> {
+    const payload =
+      password && password.trim().length > 0 ? { idToken, password } : { idToken };
     return await requestApi<AuthResponse>('/auth/google', {
       method: 'POST',
-      body: JSON.stringify({ idToken }),
+      body: JSON.stringify(payload),
     });
   },
 

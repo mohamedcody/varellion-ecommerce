@@ -1,11 +1,14 @@
 package com.varellion.store.catalog.entity;
 
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -28,6 +31,10 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "product_id", nullable = false, updatable = false)
     private UUID productId;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false)
@@ -76,12 +83,17 @@ public class Product {
     @org.hibernate.annotations.BatchSize(size = 25)
     private List<ProductImage> images = new ArrayList<>();
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "specifications", nullable = false)
+    private List<ProductSpecificationDto> specifications = new ArrayList<>();
+
     public Product() {
     }
 
     @Builder
-    public Product(UUID productId, Category category, String nameAr, String nameEn, String descriptionAr, String descriptionEn, BigDecimal price, BigDecimal costPrice, Integer stockQuantity, Integer reservedQuantity, String sku, Boolean isActive, OffsetDateTime createdAt, OffsetDateTime updatedAt, List<ProductImage> images) {
+    public Product(UUID productId, Long version, Category category, String nameAr, String nameEn, String descriptionAr, String descriptionEn, BigDecimal price, BigDecimal costPrice, Integer stockQuantity, Integer reservedQuantity, String sku, Boolean isActive, OffsetDateTime createdAt, OffsetDateTime updatedAt, List<ProductImage> images, List<ProductSpecificationDto> specifications) {
         this.productId = productId;
+        this.version = version != null ? version : 0L;
         this.category = category;
         this.nameAr = nameAr;
         this.nameEn = nameEn;
@@ -96,6 +108,7 @@ public class Product {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.images = images != null ? images : new ArrayList<>();
+        this.specifications = specifications != null ? new ArrayList<>(specifications) : new ArrayList<>();
     }
 
     @Override

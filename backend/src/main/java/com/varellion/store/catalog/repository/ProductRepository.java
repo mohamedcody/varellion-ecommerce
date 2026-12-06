@@ -37,6 +37,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
         JOIN FETCH p.category c
         WHERE p.isActive = true
           AND (CAST(:categorySlug AS string) IS NULL OR c.slug = :categorySlug)
+          AND (CAST(:inStock AS boolean) IS NULL OR (:inStock = true AND (p.stockQuantity - p.reservedQuantity) > 0) OR (:inStock = false AND (p.stockQuantity - p.reservedQuantity) <= 0))
           AND (CAST(:search AS string) IS NULL OR (
                LOWER(p.nameAr) LIKE CONCAT('%', LOWER(CAST(:search AS string)), '%') OR
                LOWER(p.nameEn) LIKE CONCAT('%', LOWER(CAST(:search AS string)), '%') OR
@@ -49,6 +50,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
         JOIN p.category c
         WHERE p.isActive = true
           AND (CAST(:categorySlug AS string) IS NULL OR c.slug = :categorySlug)
+          AND (CAST(:inStock AS boolean) IS NULL OR (:inStock = true AND (p.stockQuantity - p.reservedQuantity) > 0) OR (:inStock = false AND (p.stockQuantity - p.reservedQuantity) <= 0))
           AND (CAST(:search AS string) IS NULL OR (
                LOWER(p.nameAr) LIKE CONCAT('%', LOWER(CAST(:search AS string)), '%') OR
                LOWER(p.nameEn) LIKE CONCAT('%', LOWER(CAST(:search AS string)), '%') OR
@@ -59,8 +61,17 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     Page<Product> findFilteredProducts(
             @Param("categorySlug") String categorySlug,
             @Param("search") String search,
+            @Param("inStock") Boolean inStock,
             Pageable pageable
     );
+
+    default Page<Product> findFilteredProducts(
+            String categorySlug,
+            String search,
+            Pageable pageable
+    ) {
+        return findFilteredProducts(categorySlug, search, null, pageable);
+    }
 
     @Query("""
         SELECT p FROM Product p

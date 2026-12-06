@@ -69,7 +69,7 @@ public class AdminOrderController {
     @GetMapping("/{orderNumber}")
     public ResponseEntity<ApiResponse<OrderResponseDto>> getAdminOrderByNumber(
             @PathVariable
-            @Pattern(regexp = "^VAR-\\d{8}-\\d{4}$", message = "صيغة رقم الطلب غير صحيحة")
+            @Pattern(regexp = "^VAR-\\d{8}-\\d{4,}$", message = "صيغة رقم الطلب غير صحيحة")
             String orderNumber
     ) {
         OrderResponseDto order = orderService.getAdminOrderByNumber(orderNumber);
@@ -87,7 +87,7 @@ public class AdminOrderController {
     @PutMapping("/{orderNumber}/status")
     public ResponseEntity<ApiResponse<OrderResponseDto>> updateOrderStatus(
             @PathVariable
-            @Pattern(regexp = "^VAR-\\d{8}-\\d{4}$", message = "صيغة رقم الطلب غير صحيحة")
+            @Pattern(regexp = "^VAR-\\d{8}-\\d{4,}$", message = "صيغة رقم الطلب غير صحيحة")
             String orderNumber,
             @Valid @RequestBody UpdateOrderStatusRequest request,
             @AuthenticationPrincipal UserDetails adminUser
@@ -113,7 +113,7 @@ public class AdminOrderController {
     @PatchMapping("/{orderNumber}/notes")
     public ResponseEntity<ApiResponse<OrderResponseDto>> updateAdminNotes(
             @PathVariable
-            @Pattern(regexp = "^VAR-\\d{8}-\\d{4}$", message = "صيغة رقم الطلب غير صحيحة")
+            @Pattern(regexp = "^VAR-\\d{8}-\\d{4,}$", message = "صيغة رقم الطلب غير صحيحة")
             String orderNumber,
             @Valid @RequestBody UpdateAdminNotesRequest request
     ) {
@@ -127,7 +127,7 @@ public class AdminOrderController {
     @PatchMapping("/{orderNumber}/delivery-address")
     public ResponseEntity<ApiResponse<OrderResponseDto>> updateDeliveryAddress(
             @PathVariable
-            @Pattern(regexp = "^VAR-\\d{8}-\\d{4}$", message = "صيغة رقم الطلب غير صحيحة")
+            @Pattern(regexp = "^VAR-\\d{8}-\\d{4,}$", message = "صيغة رقم الطلب غير صحيحة")
             String orderNumber,
             @Valid @RequestBody UpdateDeliveryAddressRequest request
     ) {

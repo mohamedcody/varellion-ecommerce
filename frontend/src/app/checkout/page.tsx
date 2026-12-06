@@ -1,33 +1,64 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
-import { AuthGuard } from '@/components/auth/AuthGuard';
 import { CheckoutForm } from '@/components/checkout/CheckoutForm';
 import { OrderSummaryCard } from '@/components/checkout/OrderSummaryCard';
 import { calculateShippingFee } from '@/data/shippingZones';
-import { ordersService } from '@/services/orders';
+import { ordersService, normalizeEgyptianPhone } from '@/services/orders';
 import { paymentService } from '@/services/payment';
+import { isOnlinePaymentEnabled } from '@/config/payments';
+import { ApiError, apiService } from '@/services/api';
 import { CheckoutFormValues } from '@/lib/validations/checkout';
-import { CreateOrderRequest, OrderItem } from '@/types';
+import { CreateOrderRequest, OrderItem, ShippingZone } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { ShoppingBag, ArrowLeft, ArrowRight, ShieldCheck, ChevronDown, ChevronUp } from 'lucide-react';
 
 function CheckoutContent() {
   const router = useRouter();
   const { items, subtotal, clearCart } = useCart();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
 
-  const [selectedGovernorate, setSelectedGovernorate] = useState<string>('القاهرة');
+  const [selectedGovernorate, setSelectedGovernorate] = useState<string>('');
+  const [liveShippingZones, setLiveShippingZones] = useState<ShippingZone[] | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
 
+  // Hydrate authoritative shipping rates from backend without blocking initial render
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function loadShippingRates() {
+      if (typeof apiService?.getShippingZones !== 'function') {
+        return;
+      }
+      try {
+        const zones = await apiService.getShippingZones();
+        if (!isCancelled && Array.isArray(zones) && zones.length > 0) {
+          setLiveShippingZones(zones);
+        }
+      } catch {
+        // Keep canonical backend-aligned pre-mount catalog if network request fails
+      }
+    }
+
+    loadShippingRates();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
   // Dynamic shipping calculation
-  const shippingCalculation = calculateShippingFee(selectedGovernorate, subtotal);
+  const shippingCalculation = calculateShippingFee(
+    selectedGovernorate,
+    subtotal,
+    liveShippingZones
+  );
   const shippingFee = shippingCalculation.fee;
   const isShippingFree = shippingCalculation.isFree;
   const estimatedDelivery = shippingCalculation.estimatedDeliveryAr;
@@ -43,7 +74,7 @@ function CheckoutContent() {
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-2xl font-black text-foreground">سلة الشراء فارغة</h1>
+            <h1 className="text-2xl font-bold text-foreground">سلة الشراء فارغة</h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
               لم تقم بإضافة أي منتجات فاخرة إلى سلتك بعد. تصفح مجموعات الساعات والجلود الطبيعية الحصرية الآن.
             </p>
@@ -65,15 +96,17 @@ function CheckoutContent() {
     setErrorMessage(null);
 
     try {
+      const onlinePaymentEnabled = isOnlinePaymentEnabled();
+
       // Map to PostgreSQL CreateOrderRequest contract
       const orderRequest: CreateOrderRequest = {
         customerName: formValues.customerName.trim(),
-        customerPhone: formValues.customerPhone.trim(),
-        alternativePhone: formValues.alternativePhone?.trim() || undefined,
+        customerPhone: normalizeEgyptianPhone(formValues.customerPhone),
+        alternativePhone: formValues.alternativePhone?.trim() ? normalizeEgyptianPhone(formValues.alternativePhone) : undefined,
         shippingGovernorate: formValues.shippingGovernorate.trim(),
         shippingCityArea: formValues.shippingCityArea.trim(),
         shippingDetailedAddress: formValues.shippingDetailedAddress.trim(),
-        paymentMethod: formValues.paymentMethod,
+        paymentMethod: onlinePaymentEnabled ? formValues.paymentMethod : 'CASH_ON_DELIVERY',
         customerNotes: formValues.customerNotes?.trim() || undefined,
         items: items.map((it) => ({
           productId: it.productId,
@@ -101,13 +134,15 @@ function CheckoutContent() {
         shippingFee,
         discountTotal: 0,
         orderItems,
+        isAuthenticated,
       });
 
-      // Handle Online Payment (Paymob Hosted Checkout)
-      if (orderRequest.paymentMethod === 'CARD') {
+      // Handle Online Payment (Paymob Hosted Checkout) only when feature flag is enabled
+      if (onlinePaymentEnabled && orderRequest.paymentMethod === 'CARD') {
         const paymentSession = await paymentService.initiatePaymobPayment({
           order: created,
           customerEmail: user?.email,
+          isAuthenticated,
         });
 
         if (paymentSession.paymentUrl) {
@@ -121,9 +156,15 @@ function CheckoutContent() {
       router.push(`/checkout/success?orderNumber=${encodeURIComponent(created.orderNumber)}`);
     } catch (err: unknown) {
       console.error('[CheckoutPage] Order submission failed:', err);
-      setErrorMessage(
-        err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء تسجيل طلبك، يرجى المحاولة مرة أخرى.'
-      );
+      if (err instanceof ApiError && err.status === 401) {
+        setErrorMessage(
+          'انتهت صلاحية جلسة تسجيل الدخول، سلتك ما زالت محفوظة. يمكنك تسجيل الدخول أو إعادة الضغط لإتمام الطلب كزائر.'
+        );
+      } else {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء تسجيل طلبك، يرجى المحاولة مرة أخرى.'
+        );
+      }
       setIsSubmitting(false);
     }
   };
@@ -136,11 +177,11 @@ function CheckoutContent() {
           <Link href="/" className="hover:text-foreground transition-colors">
             الرئيسية
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <Link href="/products" className="hover:text-foreground transition-colors">
             المنتجات
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="text-foreground font-semibold">إتمام الطلب والدفع</span>
         </nav>
 
@@ -148,7 +189,7 @@ function CheckoutContent() {
         <div className="mb-8 border-b border-border/50 pb-6 text-start">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight text-balance">
+              <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight text-balance">
                 إتمام الطلب الفاخر
               </h1>
               <p className="text-xs md:text-sm text-muted-foreground mt-1">
@@ -250,9 +291,5 @@ function CheckoutContent() {
 }
 
 export default function CheckoutPage() {
-  return (
-    <AuthGuard>
-      <CheckoutContent />
-    </AuthGuard>
-  );
+  return <CheckoutContent />;
 }

@@ -33,6 +33,12 @@ interface HeaderProps {
 
 export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
   const pathname = usePathname();
+
+  // Completely isolate admin dashboard from public consumer header
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
 
@@ -125,14 +131,14 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
       </div>
 
       {/* 2. Main Sticky Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/95 backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200">
+      <header className="sticky top-0 z-40 w-full border-b border-obsidian-800 bg-obsidian-950/95 backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Right Section (in RTL): Mobile Hamburger + Brand Logo */}
           <div className="flex items-center gap-3 lg:gap-8">
             <button
               type="button"
               onClick={() => setIsMobileNavOpen(true)}
-              className="flex lg:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+              className="flex lg:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 transition-colors cursor-pointer"
               aria-label="فتح القائمة الرئيسية للمتجر"
             >
               <Menu className="h-6 w-6" aria-hidden="true" />
@@ -141,17 +147,17 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
             {/* Bespoke Luxury Typographic Brand Logo */}
             <Link
               href="/"
-              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg py-1 px-1 transition-transform active:scale-98"
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-lg py-1 px-1 transition-transform active:scale-98"
               aria-label="الصفحة الرئيسية لـ VARELLION"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-950 text-gold-500 font-serif font-black text-xl shadow-xs border border-gold-500/40">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-900 text-gold-500 font-cinzel font-black text-xl shadow-xs border border-gold-500/40">
                 V
               </span>
               <div className="flex flex-col text-start">
-                <span className="font-serif font-black text-lg tracking-[0.14em] text-foreground leading-none">
+                <span className="font-cinzel font-bold text-lg tracking-[0.14em] text-white leading-none">
                   VARELLION
                 </span>
-                <span className="text-[9px] uppercase font-bold tracking-[0.24em] text-gold-700 leading-tight mt-0.5">
+                <span className="text-[9px] uppercase font-bold tracking-[0.24em] text-gold-500 leading-tight mt-0.5">
                   Accessories & Time
                 </span>
               </div>
@@ -169,15 +175,15 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      'relative py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm',
+                      'relative py-1 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-sm',
                       isActive
-                        ? 'text-foreground font-bold'
-                        : 'text-foreground/75'
+                        ? 'text-gold-500 font-bold'
+                        : 'text-white/75'
                     )}
                   >
                     <span>{item.titleAr}</span>
                     {item.badge && (
-                      <span className="mr-1.5 inline-block rounded-md bg-gold-100 text-gold-700 border border-gold-500/30 px-1.5 py-0.2 text-[10px] font-bold">
+                      <span className="mr-1.5 inline-block rounded-md bg-gold-500/15 text-gold-400 border border-gold-500/30 px-1.5 py-0.2 text-[10px] font-bold">
                         {item.badge}
                       </span>
                     )}
@@ -196,15 +202,15 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="flex min-h-[44px] items-center gap-2 rounded-lg px-2.5 sm:px-3 text-muted-foreground hover:bg-secondary hover:text-foreground border border-transparent sm:border-border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-[44px] items-center gap-2 rounded-xl px-3 py-1.5 text-white/80 hover:bg-white/10 hover:text-white border border-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
               aria-label="البحث عن منتجات VARELLION"
             >
-              <Search className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden md:inline text-xs">
+              <Search className="h-4 w-4 text-gold-500" aria-hidden="true" />
+              <span className="hidden xl:inline text-xs">
                 ابحث عن ساعة أو محفظة…
               </span>
-              <kbd className="hidden lg:inline-flex items-center rounded border border-border bg-secondary/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                ⌘&nbsp;K
+              <kbd className="hidden lg:inline-flex items-center rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/70">
+                ⌘K
               </kbd>
             </button>
 
@@ -215,11 +221,11 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                   type="button"
                   onClick={() => setIsUserMenuOpen((prev) => !prev)}
                   className={cn(
-                    'flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
-                    'border border-border bg-card hover:bg-secondary shadow-xs',
+                    'flex min-h-[44px] items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer',
+                    'border border-obsidian-800 bg-obsidian-900 hover:bg-obsidian-850 shadow-xs text-white',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500',
                     isUserMenuOpen &&
-                      'bg-secondary border-gold-500/60 ring-2 ring-gold-500/20'
+                      'bg-obsidian-850 border-gold-500/60 ring-2 ring-gold-500/20'
                   )}
                   aria-expanded={isUserMenuOpen}
                   aria-haspopup="menu"
@@ -230,13 +236,13 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                       ? user.username.charAt(0).toUpperCase()
                       : 'V'}
                   </span>
-                  <span className="hidden md:inline-block max-w-[110px] truncate text-foreground font-semibold">
-                    {user.username}
+                  <span className="hidden md:inline-block max-w-[130px] truncate text-white font-medium">
+                    {user.username || 'حسابي'}
                   </span>
                   <ChevronDown
                     className={cn(
-                      'h-3.5 w-3.5 text-muted-foreground transition-transform duration-200',
-                      isUserMenuOpen && 'rotate-180 text-foreground'
+                      'h-3.5 w-3.5 text-white/70 transition-transform duration-200',
+                      isUserMenuOpen && 'rotate-180 text-white'
                     )}
                     aria-hidden="true"
                   />
@@ -248,21 +254,21 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                     role="menu"
                     aria-orientation="vertical"
                     className={cn(
-                      'absolute end-0 mt-2.5 w-64 rounded-xl border border-border bg-card p-2.5 shadow-xl z-50',
+                      'absolute end-0 mt-2.5 w-64 rounded-xl border border-obsidian-800 bg-obsidian-900 p-2.5 shadow-xl z-50 text-white',
                       'animate-in fade-in-0 zoom-in-95 duration-150 text-xs space-y-1.5',
-                      'ring-1 ring-black/5'
+                      'ring-1 ring-black/40'
                     )}
                   >
                     {/* User Header Profile Card */}
-                    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-secondary/60 border border-border/60 text-start">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 font-serif font-black text-sm border border-gold-500/35">
+                    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-obsidian-950/80 border border-obsidian-800 text-start">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian-900 text-gold-500 font-cinzel font-black text-sm border border-gold-500/35">
                         {user.username
                           ? user.username.charAt(0).toUpperCase()
                           : 'V'}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <p className="font-bold text-foreground text-xs truncate">
+                          <p className="font-bold text-white text-xs truncate">
                             {user.username}
                           </p>
                           {user.role === 'ADMIN' ? (
@@ -273,12 +279,12 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               أدمن
                             </Badge>
                           ) : (
-                            <span className="text-[10px] text-gold-700 font-bold shrink-0">
+                            <span className="text-[10px] text-gold-500 font-bold shrink-0">
                               عميل VARELLION
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        <p className="text-[11px] text-white/60 truncate mt-0.5">
                           {user.email}
                         </p>
                       </div>
@@ -289,16 +295,16 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                         href="/profile"
                         role="menuitem"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-foreground hover:bg-secondary font-semibold transition-colors text-start group"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                       >
-                        <div className="h-7 w-7 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+                        <div className="h-7 w-7 rounded-md bg-obsidian-800 flex items-center justify-center text-white group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                           <User className="h-4 w-4" aria-hidden="true" />
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs font-bold">
                             الملف الشخصي وعناويني
                           </span>
-                          <span className="text-[10px] text-muted-foreground font-normal">
+                          <span className="text-[10px] text-white/60 font-normal">
                             إدارة العناوين والبيانات
                           </span>
                         </div>
@@ -308,22 +314,22 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                         href="/track-order"
                         role="menuitem"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-foreground hover:bg-secondary font-semibold transition-colors text-start group"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                       >
-                        <div className="h-7 w-7 rounded-md bg-gold-100 flex items-center justify-center text-gold-700 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
+                        <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-400 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                           <Truck className="h-4 w-4" aria-hidden="true" />
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs font-bold">تتبع طلباتي</span>
-                          <span className="text-[10px] text-muted-foreground font-normal">
+                          <span className="text-[10px] text-white/60 font-normal">
                             متابعة شحناتك الحالية
                           </span>
                         </div>
                       </Link>
 
                       {user.role === 'ADMIN' && (
-                        <div className="pt-1 space-y-1 border-t border-border/70 mt-1">
-                          <p className="px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        <div className="pt-1 space-y-1 border-t border-obsidian-800 mt-1">
+                          <p className="px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-white/50">
                             إدارة المتجر
                           </p>
 
@@ -331,9 +337,9 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                             href="/admin/dashboard"
                             role="menuitem"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-foreground hover:bg-secondary font-semibold transition-colors text-start group"
+                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                           >
-                            <div className="h-7 w-7 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+                            <div className="h-7 w-7 rounded-md bg-obsidian-800 flex items-center justify-center text-white group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                               <LayoutDashboard
                                 className="h-4 w-4"
                                 aria-hidden="true"
@@ -343,7 +349,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               <span className="text-xs font-bold">
                                 لوحة تحكم الإدارة
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-normal">
+                              <span className="text-[10px] text-white/60 font-normal">
                                 الإحصائيات ونظرة عامة
                               </span>
                             </div>
@@ -353,9 +359,9 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                             href="/admin/orders"
                             role="menuitem"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-foreground hover:bg-secondary font-semibold transition-colors text-start group"
+                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                           >
-                            <div className="h-7 w-7 rounded-md bg-gold-100 flex items-center justify-center text-gold-700 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
+                            <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-400 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                               <PackageCheck
                                 className="h-4 w-4"
                                 aria-hidden="true"
@@ -365,7 +371,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               <span className="text-xs font-bold">
                                 الطلبات الواردة
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-normal">
+                              <span className="text-[10px] text-white/60 font-normal">
                                 متابعة وتحديث حالات الطلبات
                               </span>
                             </div>
@@ -375,16 +381,16 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                             href="/admin/customers"
                             role="menuitem"
                             onClick={() => setIsUserMenuOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-foreground hover:bg-secondary font-semibold transition-colors text-start group"
+                            className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                           >
-                            <div className="h-7 w-7 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+                            <div className="h-7 w-7 rounded-md bg-obsidian-800 flex items-center justify-center text-white group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                               <Users className="h-4 w-4" aria-hidden="true" />
                             </div>
                             <div className="flex flex-col">
                               <span className="text-xs font-bold">
                                 بروفايلات العملاء
                               </span>
-                              <span className="text-[10px] text-muted-foreground font-normal">
+                              <span className="text-[10px] text-white/60 font-normal">
                                 إدارة العملاء وحساباتهم
                               </span>
                             </div>
@@ -393,7 +399,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                       )}
                     </div>
 
-                    <div className="my-1 border-t border-border" />
+                    <div className="my-1 border-t border-obsidian-800" />
 
                     <button
                       type="button"
@@ -402,9 +408,9 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                         setIsUserMenuOpen(false);
                         await logout();
                       }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 font-bold transition-colors cursor-pointer text-start group"
+                      className="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-rose-400 hover:bg-rose-500/10 font-bold transition-colors cursor-pointer text-start group"
                     >
-                      <div className="h-7 w-7 rounded-md bg-rose-500/10 flex items-center justify-center text-rose-600 group-hover:bg-rose-600 group-hover:text-white transition-colors shrink-0">
+                      <div className="h-7 w-7 rounded-md bg-rose-500/15 flex items-center justify-center text-rose-400 group-hover:bg-rose-500 group-hover:text-white transition-colors shrink-0">
                         <LogOut className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <span className="text-xs">تسجيل الخروج</span>
@@ -415,7 +421,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
             ) : (
               <Link
                 href="/login"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors border border-transparent sm:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors border border-transparent sm:border-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 cursor-pointer"
                 aria-label="تسجيل الدخول إلى حسابك"
                 title="تسجيل الدخول"
               >
@@ -427,7 +433,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
             <button
               type="button"
               onClick={handleCartClick}
-              className="relative flex min-h-[44px] items-center gap-2 rounded-lg bg-obsidian-950 text-white hover:bg-obsidian-850 px-3.5 transition-colors border border-gold-500/30 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 cursor-pointer"
+              className="relative flex min-h-[44px] items-center gap-2 rounded-lg bg-obsidian-900 text-white hover:bg-obsidian-850 px-3.5 transition-colors border border-gold-500/40 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 cursor-pointer"
               aria-label={`سلة المشتريات، تحتوي على ${effectiveCartCount} قطع`}
             >
               <ShoppingBag
@@ -453,6 +459,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
       <MobileNav
         isOpen={isMobileNavOpen}
         onClose={() => setIsMobileNavOpen(false)}
+        onOpenSearch={() => setIsSearchOpen(true)}
       />
 
       <SearchDialog

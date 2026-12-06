@@ -18,17 +18,17 @@ export default function ReturnsPolicyPage() {
           <Link href="/" className="hover:text-foreground transition-colors">
             الرئيسية
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <span className="text-foreground font-semibold">سياسة الاستبدال والاسترجاع</span>
         </nav>
 
         {/* Header */}
         <div className="border-b border-border/60 pb-6 mb-8">
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#876725] bg-[#FAF4E8] px-3 py-1 rounded-full border border-[#C5A059]/30 mb-3">
-            <RotateCcw className="h-3.5 w-3.5 text-[#C5A059]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-gold-700 bg-gold-100 px-3 py-1 rounded-full border border-gold-500/30 mb-3">
+            <RotateCcw className="h-3.5 w-3.5 text-gold-500" aria-hidden="true" />
             <span>ضمان مكفول وفق قانون حماية المستهلك المصري</span>
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
             سياسة الاستبدال والاسترجاع والضمان
           </h1>
           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
@@ -41,7 +41,7 @@ export default function ReturnsPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>حق المعاينة الكاملة أثناء الاستلام</span>
               </CardTitle>
             </CardHeader>
@@ -55,7 +55,7 @@ export default function ReturnsPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>شروط الاستبدال والاسترجاع خلال 14 يوماً</span>
               </CardTitle>
             </CardHeader>
@@ -72,7 +72,7 @@ export default function ReturnsPolicyPage() {
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
+                <AlertCircle className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>طريقة تقديم طلب استبدال أو إرجاع</span>
               </CardTitle>
             </CardHeader>

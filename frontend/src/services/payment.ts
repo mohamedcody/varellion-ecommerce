@@ -1,19 +1,22 @@
 import { PaymobPaymentInitiation, Order } from '@/types';
-import { requestApi } from './api';
+import { isMockPaymentFallbackEnabled } from '@/config/payments';
+import { requestApi, getAccessToken } from './api';
 
 export interface InitiatePaymentParams {
   order: Order;
   customerEmail?: string;
+  isAuthenticated?: boolean;
 }
 
 export const paymentService = {
   /**
    * Requests Paymob Hosted Checkout initiation.
-   * Calls backend /api/payments/paymob/initiate
-   * Falls back to local interactive simulation route (/checkout/mock-paymob) if backend is unreachable.
+   * Calls backend /api/payments/paymob/initiate.
+   * Never falls back to the local simulator in production.
    */
   async initiatePaymobPayment(params: InitiatePaymentParams): Promise<PaymobPaymentInitiation> {
-    const { order, customerEmail } = params;
+    const { order, customerEmail, isAuthenticated } = params;
+    const isAuth = isAuthenticated ?? Boolean(getAccessToken());
 
     try {
       const response = await requestApi<PaymobPaymentInitiation>('/payments/paymob/initiate', {
@@ -29,16 +32,23 @@ export const paymentService = {
           shippingCityArea: order.shippingCityArea,
           shippingDetailedAddress: order.shippingDetailedAddress,
         }),
+        ...(!isAuth ? { skipAuth: true } : {}),
       });
 
       return response;
     } catch (backendError) {
+      if (!isMockPaymentFallbackEnabled()) {
+        throw backendError instanceof Error
+          ? backendError
+          : new Error('بوابة الدفع الإلكتروني غير متاحة حالياً. يمكنك إتمام الطلب بالدفع عند الاستلام.');
+      }
+
       console.warn(
         '[paymentService] Live Paymob backend gateway unavailable, routing to development simulator:',
         backendError
       );
 
-      // Simulation Route for offline/dev testing
+      // Simulation Route strictly for non-production offline/test usage
       const simulatedUrl = `/checkout/mock-paymob?orderNumber=${encodeURIComponent(
         order.orderNumber
       )}&amount=${encodeURIComponent(order.totalAmount.toString())}&customerName=${encodeURIComponent(

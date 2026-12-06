@@ -101,22 +101,24 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       <JsonLd data={productSchema} id="product-jsonld" />
       <JsonLd data={breadcrumbSchema} id="breadcrumb-jsonld" />
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 max-w-6xl text-start">
-        {/* Semantic Breadcrumb Navigation */}
-        <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-8" aria-label="مسار التنقل">
-          <Link href="/" className="hover:text-foreground transition-colors">
-            الرئيسية
-          </Link>
-          <span>/</span>
-          <Link href="/products" className="hover:text-foreground transition-colors">
-            المنتجات
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-foreground truncate max-w-xs">{product.nameAr}</span>
-        </nav>
+      <div className="min-h-screen bg-[#0E0F11] text-[#FAF9F6] py-10" dir="rtl">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-6xl text-start">
+          {/* Semantic Breadcrumb Navigation */}
+          <nav className="flex items-center gap-2 text-xs text-zinc-400 mb-8" aria-label="مسار التنقل">
+            <Link href="/" className="hover:text-white transition-colors">
+              الرئيسية
+            </Link>
+            <span className="text-zinc-600" aria-hidden="true">/</span>
+            <Link href="/products" className="hover:text-white transition-colors">
+              المنتجات
+            </Link>
+            <span className="text-zinc-600" aria-hidden="true">/</span>
+            <span className="font-semibold text-[#C5A059] truncate max-w-xs">{product.nameAr}</span>
+          </nav>
 
-        {/* Client Interactive Component with complete initial SSR HTML */}
-        <ProductDetailClient product={product} />
+          {/* Client Interactive Component with complete initial SSR HTML */}
+          <ProductDetailClient key={product.productId} product={product} />
+        </div>
       </div>
     </>
   );

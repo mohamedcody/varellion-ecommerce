@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { useCart } from '@/context/CartContext';
 import { CartItem } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { ShieldCheck, Truck, Package, Sparkles } from 'lucide-react';
@@ -26,6 +27,7 @@ export function OrderSummaryCard({
   estimatedDelivery,
   total,
 }: OrderSummaryCardProps) {
+  const { openCart } = useCart();
   const amountForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
   const freeShippingProgress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
 
@@ -37,9 +39,19 @@ export function OrderSummaryCard({
             <Package className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>ملخص طلبك</span>
           </CardTitle>
-          <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-            {items.reduce((acc, it) => acc + it.quantity, 0)} قطع
-          </span>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openCart}
+              className="text-xs text-primary hover:underline font-bold cursor-pointer"
+              aria-label="تعديل محتويات السلة"
+            >
+              تعديل السلة
+            </button>
+            <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+              {items.reduce((acc, it) => acc + it.quantity, 0)} قطع
+            </span>
+          </div>
         </div>
       </CardHeader>
 

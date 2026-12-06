@@ -22,11 +22,15 @@ describe('adminOrdersService', () => {
       expect(transitions).toEqual(['DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'CANCELLED']);
     });
 
-    it('returns empty array for terminal states like DELIVERED and CANCELLED', () => {
-      expect(getPermittedNextStatuses('DELIVERED')).toEqual([]);
+    it('returns RETURNED and EXCHANGED for DELIVERED (FSM-01 14-day return/exchange)', () => {
+      expect(getPermittedNextStatuses('DELIVERED')).toEqual(['RETURNED', 'EXCHANGED']);
+    });
+
+    it('returns empty array for terminal states like CANCELLED, EXPIRED, RETURNED, and EXCHANGED', () => {
       expect(getPermittedNextStatuses('CANCELLED')).toEqual([]);
       expect(getPermittedNextStatuses('EXPIRED')).toEqual([]);
       expect(getPermittedNextStatuses('RETURNED')).toEqual([]);
+      expect(getPermittedNextStatuses('EXCHANGED')).toEqual([]);
     });
   });
 

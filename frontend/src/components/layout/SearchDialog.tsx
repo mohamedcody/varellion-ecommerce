@@ -12,11 +12,11 @@ interface SearchDialogProps {
 }
 
 const POPULAR_SEARCHES = [
-  { label: 'ساعة رجالية كلاسيك جلد طبيعي', category: 'watches', href: '/products?search=classic-watch' },
-  { label: 'محفظة كروت جلد طبيعي بحماية RFID', category: 'leather-goods', href: '/products?search=rfid-wallet' },
-  { label: 'ساعة كرونوغراف ستانلس ستيل مقاومة للماء', category: 'watches', href: '/products?search=chronograph' },
-  { label: 'حامل بطاقات ذكي ألومنيوم وجلد', category: 'leather-goods', href: '/products?search=cardholder' },
-  { label: 'أزرار أكمام وإكسسوارات بدل رجالية', category: 'accessories', href: '/products?search=cufflinks' },
+  { label: 'ساعة رجالية كلاسيك جلد طبيعي', category: 'watches', href: '/products?category=watches&search=ساعة' },
+  { label: 'محفظة كروت جلد طبيعي بحماية RFID', category: 'leather-goods', href: '/products?category=leather-goods&search=محفظة' },
+  { label: 'ساعة كرونوغراف ستانلس ستيل مقاومة للماء', category: 'watches', href: '/products?category=watches&search=كرونوغراف' },
+  { label: 'حامل بطاقات ذكي وجلد فاخر', category: 'leather-goods', href: '/products?category=leather-goods&search=بطاقات' },
+  { label: 'أزرار أكمام وإكسسوارات بدل رجالية', category: 'accessories', href: '/products?category=accessories' },
 ];
 
 export function SearchDialog({ isOpen, onClose }: SearchDialogProps) {

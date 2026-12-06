@@ -17,7 +17,8 @@ public enum OrderStatus {
 
     /**
      * Determines whether transitioning from this status to the given target status is valid.
-     * Prevents transitions from terminal states (DELIVERED, CANCELLED, EXPIRED, RETURNED, EXCHANGED),
+     * Permits statutory post-delivery transitions from DELIVERED to RETURNED or EXCHANGED,
+     * while preventing transitions from terminal states (CANCELLED, EXPIRED, RETURNED, EXCHANGED),
      * self-transitions (handled via idempotency), and illogical backward transitions.
      *
      * @param nextStatus The intended target status
@@ -46,8 +47,11 @@ public enum OrderStatus {
                     nextStatus == SHIPPED || nextStatus == DELIVERED
                             || nextStatus == RETURNED || nextStatus == CANCELLED;
 
+            case DELIVERED ->
+                    nextStatus == RETURNED || nextStatus == EXCHANGED;
+
             // Terminal states cannot transition to any other status
-            case DELIVERED, CANCELLED, EXPIRED, RETURNED, EXCHANGED -> false;
+            case CANCELLED, EXPIRED, RETURNED, EXCHANGED -> false;
         };
     }
 }

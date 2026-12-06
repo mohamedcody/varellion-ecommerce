@@ -2,6 +2,7 @@ package com.varellion.store.admin.catalog.service;
 
 import com.varellion.store.admin.catalog.dto.*;
 import com.varellion.store.catalog.dto.ProductImageDto;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.entity.Category;
 import com.varellion.store.catalog.entity.Product;
 import com.varellion.store.catalog.entity.ProductImage;
@@ -9,6 +10,9 @@ import com.varellion.store.catalog.repository.CategoryRepository;
 import com.varellion.store.catalog.repository.ProductRepository;
 import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.common.exception.ResourceNotFoundException;
+import com.varellion.store.order.entity.InventoryMovement;
+import com.varellion.store.order.entity.InventoryMovementType;
+import com.varellion.store.order.repository.InventoryMovementRepository;
 import com.varellion.store.order.repository.OrderItemRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +29,9 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Service managing administrative catalog operations: CRUD, SKU uniqueness, and guarded archival.
@@ -37,6 +44,7 @@ public class AdminProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final OrderItemRepository orderItemRepository;
+    private final InventoryMovementRepository inventoryMovementRepository;
 
     /**
      * Retrieves paginated products for admin overview with category, search, and active status filters.
@@ -144,6 +152,7 @@ public class AdminProductService {
                 .sku(request.getSku().trim().toUpperCase())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .images(new ArrayList<>())
+                .specifications(sanitizeSpecifications(request.getSpecifications()))
                 .build();
 
         // 4. Attach Images
@@ -160,6 +169,10 @@ public class AdminProductService {
         }
 
         Product saved = productRepository.save(product);
+        int initialStock = saved.getStockQuantity() != null ? saved.getStockQuantity() : 0;
+        if (initialStock > 0) {
+            recordAdminAdjustmentMovement(saved, initialStock, "الرصيد الافتتاحي عند إنشاء المنتج");
+        }
         log.info("Successfully created product with ID: {} and SKU: {}", saved.getProductId(), saved.getSku());
         return toAdminDto(saved);
     }
@@ -173,6 +186,11 @@ public class AdminProductService {
 
         Product product = productRepository.findByIdWithDetailsAdmin(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("المنتج المطلوب غير موجود: " + productId));
+
+        Long currentVersion = product.getVersion() != null ? product.getVersion() : 0L;
+        if (!Objects.equals(currentVersion, request.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Product.class, productId);
+        }
 
         // 1. Verify SKU uniqueness if changed
         String cleanSku = request.getSku().trim().toUpperCase();
@@ -201,6 +219,7 @@ public class AdminProductService {
         }
 
         // 3. Update attributes
+        int previousStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
         product.setNameAr(request.getNameAr().trim());
         product.setNameEn(request.getNameEn().trim());
         product.setDescriptionAr(request.getDescriptionAr());
@@ -229,7 +248,18 @@ public class AdminProductService {
             }
         }
 
-        Product updated = productRepository.save(product);
+        // 5. Update Specifications: preserve existing specifications if request.getSpecifications() is null
+        if (request.getSpecifications() != null) {
+            product.setSpecifications(sanitizeSpecifications(request.getSpecifications()));
+        } else if (product.getSpecifications() == null) {
+            product.setSpecifications(new ArrayList<>());
+        }
+
+        Product updated = productRepository.saveAndFlush(product);
+        int updatedStock = updated.getStockQuantity() != null ? updated.getStockQuantity() : 0;
+        if (updatedStock != previousStock) {
+            recordAdminAdjustmentMovement(updated, updatedStock - previousStock, "تعديل بيانات المنتج من لوحة الإدارة");
+        }
         log.info("Successfully updated product ID: {}", updated.getProductId());
         return toAdminDto(updated);
     }
@@ -249,7 +279,58 @@ public class AdminProductService {
         }
 
         product.setIsActive(isActive);
-        Product saved = productRepository.save(product);
+        Product saved = productRepository.saveAndFlush(product);
+        return toAdminDto(saved);
+    }
+
+    /**
+     * Adjusts a product's stock quantity by a relative delta under pessimistic row locking
+     * and optimistic version verification to prevent lost updates against concurrent checkouts.
+     */
+    @Transactional
+    public AdminProductDto adjustProductStock(UUID productId, StockAdjustmentRequest request) {
+        log.info("Adjusting stock for product ID: {} with delta: {} and expectedVersion: {}",
+                productId, request.getDelta(), request.getExpectedVersion());
+
+        if (request.getDelta() == null || request.getDelta() == 0) {
+            throw new BusinessException("مقدار التعديل في المخزون يجب ألا يكون صفراً", HttpStatus.BAD_REQUEST);
+        }
+
+        Product product = productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("المنتج المطلوب غير موجود: " + productId));
+
+        Long currentVersion = product.getVersion() != null ? product.getVersion() : 0L;
+        if (!Objects.equals(currentVersion, request.getExpectedVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Product.class, productId);
+        }
+
+        int currentStock = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+        int reserved = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
+        long newStockLong = (long) currentStock + request.getDelta();
+
+        if (newStockLong > Integer.MAX_VALUE) {
+            throw new BusinessException("كمية المخزون الناتجة تتجاوز الحد المسموح به", HttpStatus.BAD_REQUEST);
+        }
+        int newStock = (int) newStockLong;
+
+        if (newStock < 0) {
+            throw new BusinessException("لا يمكن أن يكون المخزون أقل من الصفر", HttpStatus.BAD_REQUEST);
+        }
+        if (newStock < reserved) {
+            throw new BusinessException("لا يمكن تقليل كمية المخزون عن الكمية المحجوزة للطلبات الحالية", HttpStatus.BAD_REQUEST);
+        }
+
+        product.setStockQuantity(newStock);
+        Product saved = productRepository.saveAndFlush(product);
+
+        String cleanReason = request.getReason() != null ? request.getReason().trim() : "";
+        recordAdminAdjustmentMovement(
+                saved,
+                request.getDelta(),
+                !cleanReason.isBlank() ? cleanReason : "تعديل المخزون من لوحة الإدارة"
+        );
+        log.info("Adjusted stock for product ID: {} from {} to {} (delta: {}). Reason: {}",
+                productId, currentStock, newStock, request.getDelta(), cleanReason);
         return toAdminDto(saved);
     }
 
@@ -267,7 +348,7 @@ public class AdminProductService {
 
         if (hasOrderHistory) {
             product.setIsActive(false);
-            productRepository.save(product);
+            productRepository.saveAndFlush(product);
             log.info("Product ID: {} has order history. Soft-deleted / archived successfully.", productId);
             return "تم أرشفة المنتج بنجاح وإلغاء تفعيله للحفاظ على سلامة سجلات الطلبات التاريخية";
         } else {
@@ -289,8 +370,15 @@ public class AdminProductService {
                 .toList()
                 : List.of();
 
+        List<ProductSpecificationDto> specificationDtos = (product.getSpecifications() != null)
+                ? product.getSpecifications().stream()
+                .filter(Objects::nonNull)
+                .toList()
+                : List.of();
+
         return AdminProductDto.builder()
                 .productId(product.getProductId())
+                .version(product.getVersion() != null ? product.getVersion() : 0L)
                 .categoryId(product.getCategory() != null ? product.getCategory().getCategoryId() : null)
                 .categorySlug(product.getCategory() != null ? product.getCategory().getSlug() : null)
                 .categoryNameAr(product.getCategory() != null ? product.getCategory().getNameAr() : null)
@@ -307,8 +395,40 @@ public class AdminProductService {
                 .availableStock(available)
                 .isActive(product.getIsActive())
                 .images(imageDtos)
+                .specifications(specificationDtos)
                 .createdAt(product.getCreatedAt())
                 .updatedAt(product.getUpdatedAt())
                 .build();
+    }
+
+    private List<ProductSpecificationDto> sanitizeSpecifications(List<ProductSpecificationDto> specs) {
+        if (specs == null || specs.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return specs.stream()
+                .filter(Objects::nonNull)
+                .map(spec -> new ProductSpecificationDto(
+                        spec.labelAr() != null ? spec.labelAr().trim() : "",
+                        spec.labelEn() != null ? spec.labelEn().trim() : "",
+                        spec.valueAr() != null ? spec.valueAr().trim() : "",
+                        spec.valueEn() != null ? spec.valueEn().trim() : ""
+                ))
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    private void recordAdminAdjustmentMovement(Product product, int quantityDelta, String reason) {
+        int stockAfter = product.getStockQuantity() != null ? product.getStockQuantity() : 0;
+        int reservedAfter = product.getReservedQuantity() != null ? product.getReservedQuantity() : 0;
+        InventoryMovement movement = InventoryMovement.builder()
+                .product(product)
+                .movementType(InventoryMovementType.ADMIN_ADJUSTMENT)
+                .quantityDelta(quantityDelta)
+                .reservedDelta(0)
+                .stockAfter(stockAfter)
+                .reservedAfter(reservedAfter)
+                .actorId(null)
+                .reason(reason)
+                .build();
+        inventoryMovementRepository.save(movement);
     }
 }

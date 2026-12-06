@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -26,22 +28,56 @@ public class OrderController {
     private final com.varellion.store.order.service.IdempotencyService idempotencyService;
 
     /**
-     * Authoritative order creation endpoint for authenticated customers with replay protection.
+     * Authoritative order creation endpoint strictly for authenticated customers with replay protection.
+     * Guests must use {@code POST /api/orders/guest}.
      */
      @PostMapping
+     @PreAuthorize("isAuthenticated()")
      public ResponseEntity<ApiResponse<OrderResponseDto>> createOrder(
                    @AuthenticationPrincipal UserDetails userDetails,
                    @RequestHeader (value = "Idempotency-Key" , required = false ) String idempotencyKey,
                    @Valid @RequestBody CreateOrderRequest request 
-        
      ){
+         if (userDetails == null) {
+             throw new BadCredentialsException("Authentication is required to create a customer order");
+         }
+         String username = userDetails.getUsername();
          OrderResponseDto created = idempotencyService.execute(
              idempotencyKey,
-             () -> orderService.createOrder(userDetails.getUsername(), request)
+             () -> orderService.createOrder(username, request)
          );
          return ResponseEntity.status(HttpStatus.CREATED)
              .body(ApiResponse.success("تم تأكيد وتسجيل طلبك بنجاح", created));
      }
+
+    /**
+     * Explicit public guest order creation endpoint matching SecurityConfig.
+     */
+     @PostMapping("/guest")
+     public ResponseEntity<ApiResponse<OrderResponseDto>> createGuestOrder(
+                   @RequestHeader (value = "Idempotency-Key" , required = false ) String idempotencyKey,
+                   @Valid @RequestBody CreateOrderRequest request 
+     ){
+         OrderResponseDto created = idempotencyService.execute(
+             idempotencyKey,
+             () -> orderService.createOrder(null, request)
+         );
+         return ResponseEntity.status(HttpStatus.CREATED)
+             .body(ApiResponse.success("تم تأكيد وتسجيل طلبك بنجاح", created));
+     }
+
+    /**
+     * Converts an unfulfilled order to Cash On Delivery (COD) following online payment failure.
+     */
+    @PostMapping("/convert-to-cod")
+    public ResponseEntity<ApiResponse<OrderResponseDto>> convertToCod(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody com.varellion.store.order.dto.ConvertToCodRequest request
+    ) {
+        String username = userDetails != null ? userDetails.getUsername() : null;
+        OrderResponseDto updated = orderService.convertToCashOnDelivery(username, request);
+        return ResponseEntity.ok(ApiResponse.success("تم تحويل طريقة الدفع إلى الدفع عند الاستلام بنجاح", updated));
+    }
 
 
     /**

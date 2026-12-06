@@ -1,8 +1,11 @@
 package com.varellion.store.security;
 
+import com.varellion.store.common.exception.BusinessException;
 import com.varellion.store.customer.service.CustomerService;
 import com.varellion.store.security.dto.AuthResponse;
 import com.varellion.store.security.dto.AuthResult;
+import com.varellion.store.security.dto.GoogleIdentity;
+import com.varellion.store.security.dto.GoogleLoginRequest;
 import com.varellion.store.security.dto.LoginRequest;
 import com.varellion.store.security.dto.RegisterRequest;
 import com.varellion.store.security.entity.User;
@@ -15,15 +18,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -380,5 +386,270 @@ class AuthServiceTest {
 
         verify(jwtService, never()).generateToken(any());
         verify(jwtService, never()).generateRefreshToken(any());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject registration with reserved admin email with FORBIDDEN")
+    void testRegisterRejectsReservedAdminEmail() {
+        RegisterRequest request = new RegisterRequest("admin_wannabe", " Admin@Varellion.com ", "password123");
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString());
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString(), anyString());
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject silent Google login linking to unverified local account with CONFLICT")
+    void testGoogleLoginRejectsSilentLinkingToUnverifiedLocalAccount() {
+        testUser.setEmailVerified(false);
+        testUser.setRole("USER");
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateRefreshToken(any());
+        verify(userRepository, never()).save(any(User.class));
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject Google login for unverified admin email even when password is provided")
+    void testGoogleLoginRejectsUnverifiedAdminEmailEvenWithPassword() {
+        User unverifiedAdmin = User.builder()
+                .id(99L)
+                .email("admin@varellion.com")
+                .username("admin")
+                .password("$2a$10$hashedpassword")
+                .role("ADMIN")
+                .enabled(true)
+                .emailVerified(false)
+                .failedAttempts(0)
+                .build();
+        GoogleIdentity identity = new GoogleIdentity("google-sub-admin", "admin@varellion.com", "Admin User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("admin@varellion.com")).thenReturn(Optional.of(unverifiedAdmin));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token", "correctPassword");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateRefreshToken(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should link unverified account via Google when valid password is provided and mark verified")
+    void testGoogleLoginLinksUnverifiedAccountWithValidPasswordAndMarksVerified() {
+        testUser.setEmailVerified(false);
+        testUser.setFailedAttempts(3);
+        testUser.setLockoutTime(LocalDateTime.now().minusMinutes(5));
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("correctPassword", testUser.getPassword())).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(customUserDetailsService.loadUserByUsername("test@varellion.com")).thenReturn(userDetails);
+        when(jwtService.generateToken(userDetails)).thenReturn("google-access-token");
+        when(jwtService.generateRefreshToken(userDetails)).thenReturn("google-refresh-token");
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token", "correctPassword");
+        AuthResult result = authService.googleLogin(request);
+
+        assertThat(result.response().getAccessToken()).isEqualTo("google-access-token");
+        assertThat(result.refreshToken()).isEqualTo("google-refresh-token");
+        assertThat(testUser.isEmailVerified()).isTrue();
+        assertThat(testUser.getFailedAttempts()).isEqualTo(0);
+        assertThat(testUser.getLockoutTime()).isNull();
+        verify(userRepository, atLeastOnce()).save(testUser);
+        verify(customerService).getOrCreateCustomerForUser(testUser.getUsername(), "Test User");
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should increment failedAttempts, lock on 5th wrong password, and block when locked during Google linking")
+    void testGoogleLoginUnverifiedAccountWrongPasswordIncrementsFailedAttemptsAndLocks() {
+        testUser.setEmailVerified(false);
+        testUser.setFailedAttempts(0);
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+        when(passwordEncoder.matches("wrongPassword", testUser.getPassword())).thenReturn(false);
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token", "wrongPassword");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(BadCredentialsException.class)
+                .hasMessageContaining("Invalid username or password");
+        assertThat(testUser.getFailedAttempts()).isEqualTo(1);
+        assertThat(testUser.isEmailVerified()).isFalse();
+        verify(userRepository).save(testUser);
+
+        // 5th consecutive failed attempt locks the account
+        testUser.setFailedAttempts(4);
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(LockedException.class)
+                .hasMessageContaining("Account has been locked for 15 minutes");
+        assertThat(testUser.getFailedAttempts()).isEqualTo(5);
+        assertThat(testUser.getLockoutTime()).isNotNull();
+        assertThat(testUser.getLockoutTime()).isAfter(LocalDateTime.now());
+        assertThat(testUser.isEmailVerified()).isFalse();
+
+        // Already locked account rejects without checking password
+        reset(passwordEncoder);
+        testUser.setLockoutTime(LocalDateTime.now().plusMinutes(10));
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(LockedException.class)
+                .hasMessageContaining("Account is temporarily locked");
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should create brand-new admin user with verified email via Google without provisioning customer")
+    void testGoogleLoginNewAdminEmailCreatesAdminWithVerifiedEmail() {
+        GoogleIdentity identity = new GoogleIdentity("google-sub-admin", "admin@varellion.com", "Admin User");
+
+        when(googleTokenVerifier.verify("valid-admin-token")).thenReturn(identity);
+        when(userRepository.findByEmail("admin@varellion.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any(String.class))).thenReturn("$2a$10$randompass");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserDetails adminDetails = new org.springframework.security.core.userdetails.User(
+                "admin@varellion.com",
+                "$2a$10$randompass",
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+        );
+        when(customUserDetailsService.loadUserByUsername("admin@varellion.com")).thenReturn(adminDetails);
+        when(jwtService.generateToken(adminDetails)).thenReturn("admin-access-token");
+        when(jwtService.generateRefreshToken(adminDetails)).thenReturn("admin-refresh-token");
+
+        AuthResult result = authService.googleLogin(new GoogleLoginRequest("valid-admin-token"));
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        User savedAdmin = userCaptor.getValue();
+
+        assertThat(savedAdmin.getEmail()).isEqualTo("admin@varellion.com");
+        assertThat(savedAdmin.getRole()).isEqualTo("ADMIN");
+        assertThat(savedAdmin.isEmailVerified()).isTrue();
+        assertThat(result.response().getRole()).isEqualTo("ADMIN");
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString());
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject admin email registration even with multi-entry whitespace adminEmails config")
+    void testRegisterRejectsAdminEmailWithMultiEntryWhitespaceConfig() {
+        ReflectionTestUtils.setField(authService, "adminEmails", "other@varellion.com, , Admin@Varellion.com ,");
+        RegisterRequest request = new RegisterRequest("admin_wannabe", "admin@varellion.com", "password123");
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString());
+        verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should throw 409 CONFLICT when unverified account links Google with blank password")
+    void testGoogleLoginUnverifiedAccountBlankPasswordThrows409() {
+        testUser.setEmailVerified(false);
+        testUser.setRole("USER");
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token", "   ");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(userRepository, never()).save(any(User.class));
+        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateRefreshToken(any());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject verified Google login when account is actively locked")
+    void testGoogleLoginRejectsVerifiedUserWhenAccountLocked() {
+        testUser.setEmailVerified(true);
+        testUser.setLockoutTime(LocalDateTime.now().plusMinutes(10));
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(LockedException.class)
+                .hasMessageContaining("Account is temporarily locked");
+
+        verify(jwtService, never()).generateToken(any());
+        verify(jwtService, never()).generateRefreshToken(any());
+        verify(userRepository, never()).save(any(User.class));
+        verify(customerService, never()).getOrCreateCustomerForUser(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("SEC-02: Should reject unverified legacy ADMIN role via Google even if email is not in adminEmails")
+    void testGoogleLoginRejectsUnverifiedLegacyAdminRole() {
+        testUser.setEmailVerified(false);
+        testUser.setRole("ADMIN");
+        GoogleIdentity identity = new GoogleIdentity("google-sub-123", "test@varellion.com", "Test User");
+
+        when(googleTokenVerifier.verify("valid-token")).thenReturn(identity);
+        when(userRepository.findByEmail("test@varellion.com")).thenReturn(Optional.of(testUser));
+
+        GoogleLoginRequest request = new GoogleLoginRequest("valid-token", "correctPassword");
+
+        assertThatThrownBy(() -> authService.googleLogin(request))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtService, never()).generateToken(any());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("SEC-02: login and googleLogin @Transactional must configure noRollbackFor BadCredentialsException and LockedException")
+    void testTransactionalNoRollbackForSecurityExceptions() throws NoSuchMethodException {
+        Transactional loginTx = AuthService.class.getMethod("login", LoginRequest.class)
+                .getAnnotation(Transactional.class);
+        Transactional googleLoginTx = AuthService.class.getMethod("googleLogin", GoogleLoginRequest.class)
+                .getAnnotation(Transactional.class);
+
+        assertThat(loginTx).isNotNull();
+        assertThat(loginTx.noRollbackFor())
+                .contains(BadCredentialsException.class, LockedException.class);
+
+        assertThat(googleLoginTx).isNotNull();
+        assertThat(googleLoginTx.noRollbackFor())
+                .contains(BadCredentialsException.class, LockedException.class);
     }
 }

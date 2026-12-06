@@ -1,5 +1,6 @@
 import { EGYPTIAN_GOVERNORATES } from '@/data/shippingZones';
 import { PaymentMethod } from '@/types';
+import { normalizeEgyptianPhone, EGYPTIAN_PHONE_REGEX } from '@/lib/utils/phone';
 
 export interface CheckoutFormValues {
   customerName: string;
@@ -21,12 +22,6 @@ export interface ValidationResult {
 }
 
 /**
- * Egyptian Mobile Number Regex:
- * Must start with 010, 011, 012, or 015 and be exactly 11 digits.
- */
-const EGYPTIAN_PHONE_REGEX = /^01[0125][0-9]{8}$/;
-
-/**
  * Validates checkout form values strictly matching PostgreSQL constraints.
  */
 export function validateCheckoutForm(values: CheckoutFormValues): ValidationResult {
@@ -45,16 +40,18 @@ export function validateCheckoutForm(values: CheckoutFormValues): ValidationResu
   }
 
   // 2. Customer Phone (orders.customer_phone VARCHAR(30) NOT NULL)
-  const cleanPhone = values.customerPhone?.trim() || '';
-  if (!cleanPhone) {
+  const rawPhone = values.customerPhone?.trim() || '';
+  const cleanPhone = normalizeEgyptianPhone(rawPhone);
+  if (!rawPhone) {
     errors.customerPhone = 'رقم الموبايل مطلوب للتواصل مع مندوب التوصيل';
   } else if (!EGYPTIAN_PHONE_REGEX.test(cleanPhone)) {
     errors.customerPhone = 'رقم موبايل مصري غير صحيح (يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015 ويتكون من 11 رقماً)';
   }
 
   // 3. Alternative Phone (DTO optional field)
-  const cleanAltPhone = values.alternativePhone?.trim();
-  if (cleanAltPhone) {
+  const rawAltPhone = values.alternativePhone?.trim();
+  if (rawAltPhone) {
+    const cleanAltPhone = normalizeEgyptianPhone(rawAltPhone);
     if (!EGYPTIAN_PHONE_REGEX.test(cleanAltPhone)) {
       errors.alternativePhone = 'الرقم البديل يجب أن يكون رقم موبايل مصري صحيح (11 رقماً)';
     } else if (cleanAltPhone === cleanPhone) {

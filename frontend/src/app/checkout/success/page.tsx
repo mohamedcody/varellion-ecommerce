@@ -4,8 +4,10 @@ import React, { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ordersService } from '@/services/orders';
+import { getAccessToken } from '@/services/api';
+import { useAuth } from '@/context/AuthContext';
 import { siteConfig } from '@/config/site';
-import { Order } from '@/types';
+import { Order, PaymentMethod } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import {
@@ -24,9 +26,68 @@ import {
   MessageCircle,
 } from 'lucide-react';
 
+function getPaymentSuccessDisplay(method?: PaymentMethod): {
+  stepTitle: string;
+  stepDescription: string;
+  methodLabel: string;
+  totalLabel: string;
+} {
+  switch (method) {
+    case 'CARD':
+      return {
+        stepTitle: 'المعاينة والاستلام (مدفوع إلكترونياً)',
+        stepDescription:
+          'عند وصول المندوب، استلم شحنتك فوراً دون دفع أي مبالغ إضافية، مع كامل حقك في فحص ومعاينة المنتج.',
+        methodLabel: 'بطاقة بنكية / محفظة إلكترونية (Paymob)',
+        totalLabel: 'إجمالي المبلغ المسدد بالكامل:',
+      };
+    case 'INSTAPAY':
+      return {
+        stepTitle: 'المعاينة والاستلام (إنستاباي)',
+        stepDescription:
+          'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل وفقاً لتأكيد التحويل عبر إنستاباي.',
+        methodLabel: 'إنستاباي (InstaPay)',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+    case 'VODAFONE_CASH':
+      return {
+        stepTitle: 'المعاينة والاستلام (فودافون كاش)',
+        stepDescription:
+          'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل وفقاً لتأكيد التحويل عبر فودافون كاش.',
+        methodLabel: 'فودافون كاش',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+    case 'CASH_ON_DELIVERY':
+      return {
+        stepTitle: 'المعاينة والاستلام والدفع نقداً',
+        stepDescription:
+          'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل، ثم سداد المبلغ نقداً عند الرضا التام.',
+        methodLabel: 'الدفع عند الاستلام (COD)',
+        totalLabel: 'المبلغ المطلوب عند الاستلام:',
+      };
+    case 'UNKNOWN':
+      return {
+        stepTitle: 'المعاينة والاستلام',
+        stepDescription:
+          'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل قبل إتمام الاستلام.',
+        methodLabel: 'غير محدد (سجل تاريخي)',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+    default:
+      return {
+        stepTitle: 'المعاينة والاستلام',
+        stepDescription:
+          'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل قبل إتمام الاستلام.',
+        methodLabel: 'غير محدد (سجل تاريخي)',
+        totalLabel: 'إجمالي قيمة الطلب:',
+      };
+  }
+}
+
 function OrderSuccessContent() {
   const searchParams = useSearchParams();
   const urlOrderNumber = searchParams.get('orderNumber');
+  const { isAuthenticated, isLoading } = useAuth();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [copied, setCopied] = useState(false);
@@ -34,16 +95,33 @@ function OrderSuccessContent() {
   const [origin, setOrigin] = useState('');
 
   useEffect(() => {
-    const cachedOrder = ordersService.getLastPlacedOrder();
+    let isMounted = true;
+    const cachedOrder = ordersService.getLastPlacedOrder(urlOrderNumber || undefined);
     if (cachedOrder) {
       setOrder(cachedOrder);
+    } else if (urlOrderNumber && !isLoading && (isAuthenticated || Boolean(getAccessToken()))) {
+      ordersService
+        .getMyOrders(0, 10)
+        .then((myOrders) => {
+          if (isMounted && myOrders.length > 0) {
+            const match = myOrders.find((o) => o.orderNumber === urlOrderNumber);
+            if (match) {
+              setOrder(match);
+            }
+          }
+        })
+        .catch(() => {});
     }
     if (typeof window !== 'undefined') {
       setOrigin(window.location.origin);
     }
-  }, []);
+    return () => {
+      isMounted = false;
+    };
+  }, [urlOrderNumber, isAuthenticated, isLoading]);
 
   const displayOrderNumber = order?.orderNumber || urlOrderNumber || 'VAR-ORD-PENDING';
+  const paymentDisplay = getPaymentSuccessDisplay(order?.paymentMethod);
 
   const directTrackUrl = origin
     ? `${origin}/track-order?orderNumber=${encodeURIComponent(displayOrderNumber)}${order?.customerPhone ? `&phone=${encodeURIComponent(order.customerPhone)}` : ''}`
@@ -71,16 +149,26 @@ function OrderSuccessContent() {
     }
   };
 
-  // WhatsApp concierge message formatting
+  // WhatsApp concierge message formatting: prevents empty fields or 0 EGP totals
   const brandWhatsAppBase = siteConfig.whatsappUrl || 'https://wa.me/201000000000';
-  const customerWhatsAppMessage = `👑 *طلب تأكيد ومتابعة شحنة من VARELLION* 👑
+  const customerWhatsAppMessage = order && order.totalAmount > 0
+    ? `👑 *طلب تأكيد ومتابعة شحنة من VARELLION* 👑
 
 مرحباً خدمة عملاء VARELLION، أود تأكيد وتتبع تفاصيل طلبي:
 🔖 *رقم الطلب:* ${displayOrderNumber}
-👤 *الاسم:* ${order?.customerName || ''}
-📱 *الهاتف:* ${order?.customerPhone || ''}
-📍 *المحافظة:* ${order?.shippingGovernorate || ''} — ${order?.shippingCityArea || ''}
-💰 *المبلغ المطلوب:* ${(order?.totalAmount || 0).toLocaleString('ar-EG')} ج.م
+👤 *الاسم:* ${order.customerName || ''}
+📱 *الهاتف:* ${order.customerPhone || ''}
+📍 *المحافظة:* ${order.shippingGovernorate || ''} — ${order.shippingCityArea || ''}
+💰 *المبلغ المطلوب:* ${order.totalAmount.toLocaleString('ar-EG')} ج.م
+
+🔗 *رابط التتبع المباشر للشحنة:*
+${directTrackUrl}
+
+شكراً لكم ✨`
+    : `👑 *استفسار عن طلب من VARELLION* 👑
+
+مرحباً خدمة عملاء VARELLION، أود الاستفسار عن حالة طلبي:
+🔖 *رقم الطلب:* ${displayOrderNumber}
 
 🔗 *رابط التتبع المباشر للشحنة:*
 ${directTrackUrl}
@@ -98,10 +186,10 @@ ${directTrackUrl}
         </div>
 
         <div className="space-y-1.5">
-          <span className="text-xs font-bold tracking-widest text-primary uppercase">
+          <span className="text-xs font-bold tracking-widest text-gold-500 uppercase">
             طلبك مؤكد وجارٍ التجهيز
           </span>
-          <h1 className="text-2xl md:text-3xl font-black text-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground">
             شكراً لثقتك في VARELLION!
           </h1>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
@@ -179,14 +267,10 @@ ${directTrackUrl}
                 </div>
                 <div>
                   <h4 className="font-bold text-foreground">
-                    {order?.paymentMethod === 'CARD'
-                      ? 'المعاينة والاستلام (مدفوع إلكترونياً)'
-                      : 'المعاينة والاستلام والدفع نقداً'}
+                    {paymentDisplay.stepTitle}
                   </h4>
                   <p className="text-muted-foreground mt-0.5 leading-relaxed">
-                    {order?.paymentMethod === 'CARD'
-                      ? 'عند وصول المندوب، استلم شحنتك فوراً دون دفع أي مبالغ إضافية، مع كامل حقك في فحص ومعاينة المنتج.'
-                      : 'عند وصول المندوب، يحق لك فتح الشحنة ومعاينتها بالكامل، ثم سداد المبلغ نقداً عند الرضا التام.'}
+                    {paymentDisplay.stepDescription}
                   </p>
                 </div>
               </div>
@@ -229,9 +313,7 @@ ${directTrackUrl}
                   <span className="text-muted-foreground">طريقة السداد:</span>
                   <span className="font-bold text-primary flex items-center gap-1">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    {order.paymentMethod === 'CARD'
-                      ? 'بطاقة بنكية / محفظة إلكترونية (Paymob)'
-                      : 'الدفع عند الاستلام (COD)'}
+                    {paymentDisplay.methodLabel}
                   </span>
                 </div>
               </CardContent>
@@ -385,13 +467,9 @@ ${directTrackUrl}
                 )}
 
                 <div className="flex justify-between items-baseline pt-2 border-t border-border font-black text-sm text-foreground">
-                  <span>
-                    {order?.paymentMethod === 'CARD'
-                      ? 'إجمالي المبلغ المسدد بالكامل:'
-                      : 'المبلغ المطلوب عند الاستلام:'}
-                  </span>
+                  <span>{paymentDisplay.totalLabel}</span>
                   <span className="text-lg text-primary font-black">
-                    {(order?.totalAmount || 0).toLocaleString('ar-EG')} ج.م
+                    {order ? `${order.totalAmount.toLocaleString('ar-EG')} ج.م` : 'بانتظار تأكيد الفاتورة'}
                   </span>
                 </div>
               </div>

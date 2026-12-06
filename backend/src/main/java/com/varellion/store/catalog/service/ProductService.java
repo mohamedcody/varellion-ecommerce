@@ -3,6 +3,7 @@ package com.varellion.store.catalog.service;
 import com.varellion.store.catalog.dto.PagedProductsResponse;
 import com.varellion.store.catalog.dto.ProductDto;
 import com.varellion.store.catalog.dto.ProductImageDto;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.entity.Product;
 import com.varellion.store.catalog.entity.ProductImage;
 import com.varellion.store.catalog.repository.ProductRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -32,7 +34,7 @@ public class ProductService {
     /**
      * Retrieves a paginated and filtered list of active catalog products.
      */
-    public PagedProductsResponse getProducts(String categorySlug, String search, String sortBy, int page, int size) {
+    public PagedProductsResponse getProducts(String categorySlug, String search, String sortBy, Boolean inStock, int page, int size) {
         int sanitizedPage = Math.max(0, page);
         int sanitizedSize = (size <= 0 || size > 100) ? 20 : size;
 
@@ -44,7 +46,9 @@ public class ProductService {
                 : null;
         String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
 
-        Page<Product> pageResult = productRepository.findFilteredProducts(cleanCategory, cleanSearch, pageable);
+        Page<Product> pageResult = inStock != null
+                ? productRepository.findFilteredProducts(cleanCategory, cleanSearch, inStock, pageable)
+                : productRepository.findFilteredProducts(cleanCategory, cleanSearch, pageable);
 
         List<ProductDto> dtoList = pageResult.getContent().stream()
                 .map(this::toDto)
@@ -57,6 +61,10 @@ public class ProductService {
                 pageResult.getNumber(),
                 pageResult.getSize()
         );
+    }
+
+    public PagedProductsResponse getProducts(String categorySlug, String search, String sortBy, int page, int size) {
+        return getProducts(categorySlug, search, sortBy, null, page, size);
     }
 
     /**
@@ -123,6 +131,12 @@ public class ProductService {
                 .toList()
                 : List.of();
 
+        List<ProductSpecificationDto> specificationDtos = (product.getSpecifications() != null)
+                ? product.getSpecifications().stream()
+                .filter(Objects::nonNull)
+                .toList()
+                : List.of();
+
         return new ProductDto(
                 product.getProductId(),
                 product.getCategory() != null ? product.getCategory().getCategoryId() : null,
@@ -138,6 +152,7 @@ public class ProductService {
                 available,
                 product.getIsActive(),
                 imageDtos,
+                specificationDtos,
                 product.getCreatedAt()
         );
     }

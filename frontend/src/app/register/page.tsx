@@ -111,6 +111,8 @@ function RegisterFormContent() {
         } else if (msg.includes('Username is already taken')) {
           setFieldErrors((prev) => ({ ...prev, username: 'اسم المستخدم مأخوذ بالفعل' }));
           setErrorMessage('اسم المستخدم مستخدم مسبقاً، يرجى اختيار اسم مستخدم آخر.');
+        } else if (err.status === 403) {
+          setErrorMessage('هذا البريد الإلكتروني محجوز ولا يمكن استخدامه في التسجيل العام.');
         } else if (err.status === 429) {
           setErrorMessage('تم تجاوز الحد المسموح به من المحاولات. يرجى الانتظار دقيقة.');
         } else {
@@ -131,11 +133,11 @@ function RegisterFormContent() {
       <Card className="border-border/80 shadow-lg bg-card">
         <CardHeader className="text-center space-y-2 pb-6">
           <div className="inline-flex items-center justify-center mx-auto mb-1">
-            <span className="text-2xl font-black tracking-widest text-[#C5A059] uppercase font-serif">
+            <span className="text-2xl font-bold tracking-widest text-gold-500 uppercase font-cinzel">
               VARELLION
             </span>
           </div>
-          <CardTitle className="text-2xl font-black text-foreground">
+          <CardTitle className="text-2xl font-bold text-foreground">
             إنشاء حساب عميل جديد
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
@@ -384,7 +386,7 @@ function RegisterFormContent() {
             {/* Google Sign-In Integration */}
             <GoogleSignInButton
               safeRedirectUrl={getSafeRedirectUrl(redirectParam)}
-              onError={(msg) => setErrorMessage(msg)}
+              onError={(msg) => setErrorMessage(msg || null)}
               text="signup"
             />
           </form>

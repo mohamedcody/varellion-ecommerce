@@ -2,6 +2,7 @@ package com.varellion.store.entity;
 
 import com.varellion.store.cart.entity.Cart;
 import com.varellion.store.cart.entity.CartItem;
+import com.varellion.store.catalog.dto.ProductSpecificationDto;
 import com.varellion.store.catalog.entity.Category;
 import com.varellion.store.catalog.entity.Product;
 import com.varellion.store.catalog.entity.ProductImage;
@@ -20,6 +21,7 @@ import java.time.OffsetDateTime;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import com.varellion.store.catalog.repository.ProductRepository;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,18 +77,22 @@ class JpaEntityMappingTest {
         Category persistedCategory = entityManager.persistAndFlush(category);
         assertThat(persistedCategory.getCategoryId()).isNotNull();
 
+        ProductSpecificationDto spec = new ProductSpecificationDto(
+                "اللون", "Color", "أسود كلاسيكي", "Classic Black"
+        );
         Product product = Product.builder()
                 .category(persistedCategory)
                 .nameAr("ساعة كرونوغراف كلاسيك")
                 .nameEn("Classic Chronograph Watch")
-                .descriptionAr("ساعة مقاومة للماء بسوار جلدي")
-                .descriptionEn("Water-resistant watch with genuine leather strap")
+                .descriptionAr("ساعة بتصميم كلاسيكي أنيق")
+                .descriptionEn("Classic watch with refined finishing")
                 .sku("VAR-WAT-001")
                 .price(new BigDecimal("2499.00"))
                 .costPrice(new BigDecimal("1200.00"))
                 .stockQuantity(15)
                 .reservedQuantity(0)
                 .isActive(true)
+                .specifications(List.of(spec))
                 .build();
 
         Product persistedProduct = entityManager.persistAndFlush(product);
@@ -101,6 +107,10 @@ class JpaEntityMappingTest {
 
         ProductImage persistedImage = entityManager.persistAndFlush(image);
         assertThat(persistedImage.getImageId()).isNotNull();
+
+        entityManager.clear();
+        Product reloadedProduct = entityManager.find(Product.class, persistedProduct.getProductId());
+        assertThat(reloadedProduct.getSpecifications()).containsExactly(spec);
     }
 
     @Test

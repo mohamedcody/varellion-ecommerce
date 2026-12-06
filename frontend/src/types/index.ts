@@ -81,6 +81,13 @@ export interface ProductImage {
   altEn?: string;
 }
 
+export interface ProductSpecification {
+  labelAr: string;
+  labelEn: string;
+  valueAr: string;
+  valueEn: string;
+}
+
 export interface Product {
   productId: string;
   categoryId: string;
@@ -100,6 +107,7 @@ export interface Product {
   isFeatured?: boolean;
   isBestSeller?: boolean;
   images: ProductImage[];
+  specifications?: ProductSpecification[];
   primaryImage?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -185,7 +193,8 @@ export type PaymentMethod =
   | 'CASH_ON_DELIVERY'
   | 'CARD'
   | 'INSTAPAY'
-  | 'VODAFONE_CASH';
+  | 'VODAFONE_CASH'
+  | 'UNKNOWN';
 
 export interface PaymobPaymentInitiation {
   paymentUrl: string;
@@ -274,3 +283,94 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
 }
+
+// ============================================================================
+// 6. Admin Portal DTOs (Matched with Spring Boot Admin Controllers)
+// ============================================================================
+
+export interface DashboardSummaryDto {
+  totalRevenue: number;
+  realizedRevenue?: number;
+  pipelineRevenue?: number;
+  grossOrderVolume?: number;
+  totalOrders: number;
+  pendingOrders: number;
+  deliveredOrders: number;
+  returnedOrders?: number;
+  exchangedOrders?: number;
+  lowStockProductsCount: number;
+  totalCustomers: number;
+}
+
+export interface OrderStatusCountDto {
+  allOrders: number;
+  pendingConfirmation: number;
+  confirmed: number;
+  preparing: number;
+  shipped: number;
+  delivered: number;
+  deliveryFailed: number;
+  cancelled: number;
+  expired: number;
+  statusBreakdown?: Record<string, number>;
+}
+
+export interface DailySalesPointDto {
+  date: string; // YYYY-MM-DD
+  revenue: number;
+  pipelineVolume?: number;
+  grossVolume?: number;
+  ordersCount: number;
+}
+
+export interface SalesAnalyticsDto {
+  periodDays: number;
+  totalPeriodRevenue: number;
+  totalPeriodPipelineVolume?: number;
+  totalPeriodGrossVolume?: number;
+  totalPeriodOrders: number;
+  timeline: DailySalesPointDto[];
+}
+
+export interface AdminCustomerSummaryDto {
+  customerId: string;
+  userAccountId?: number | null;
+  fullName: string;
+  email?: string | null;
+  phoneNumber?: string | null;
+  governorate?: string | null;
+  cityArea?: string | null;
+  isActive: boolean;
+  totalOrders: number;
+  totalSpent: number;
+  createdAt?: string;
+}
+
+export interface PagedAdminCustomersResponse {
+  customers: AdminCustomerSummaryDto[];
+  totalElements: number;
+  totalPages: number;
+  currentPage: number;
+  pageSize: number;
+}
+
+export interface AdminCustomerDetailDto {
+  customerId: string;
+  userAccountId?: number | null;
+  fullName: string;
+  email?: string | null;
+  phoneNumber?: string | null;
+  isActive: boolean;
+  governorate?: string | null;
+  cityArea?: string | null;
+  detailedAddress?: string | null;
+  totalOrders: number;
+  totalSpent: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ToggleStatusRequest {
+  isActive: boolean;
+}
+
