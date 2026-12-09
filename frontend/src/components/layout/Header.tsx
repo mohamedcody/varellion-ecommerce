@@ -132,7 +132,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
 
       {/* 2. Main Sticky Header */}
       <header className="sticky top-0 z-40 w-full border-b border-obsidian-800 bg-obsidian-950/95 backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-200">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto flex h-16 items-center justify-between px-3 sm:px-6 lg:px-8">
           {/* Right Section (in RTL): Mobile Hamburger + Brand Logo */}
           <div className="flex items-center gap-3 lg:gap-8">
             <button
@@ -153,7 +153,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-900 text-gold-500 font-cinzel font-black text-xl shadow-xs border border-gold-500/40">
                 V
               </span>
-              <div className="flex flex-col text-start">
+              <div className="hidden sm:flex flex-col text-start">
                 <span className="font-cinzel font-bold text-lg tracking-[0.14em] text-white leading-none">
                   VARELLION
                 </span>
