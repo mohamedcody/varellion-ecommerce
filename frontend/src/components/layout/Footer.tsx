@@ -81,14 +81,14 @@ export function Footer() {
           {/* Brand Info */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-950 text-gold-500 font-cinzel font-black text-xl shadow-xs border border-gold-500/40">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-950 text-gold-500 font-cinzel font-bold text-xl shadow-xs border border-gold-500/40">
                 V
               </span>
               <div>
-                <span className="font-cinzel font-black text-xl tracking-[0.14em] text-white">
+                <span className="font-cinzel font-bold text-xl tracking-[0.14em] text-white">
                   VARELLION
                 </span>
-                <span lang="fr" className="block text-[9px] uppercase font-bold tracking-[0.24em] text-gold-500">
+                <span lang="fr" className="block text-xs uppercase font-bold tracking-[0.24em] text-gold-500">
                   Haute Horlogerie & Cuir
                 </span>
               </div>
@@ -197,7 +197,7 @@ export function Footer() {
           <p>© 2026 VARELLION Accessories. جميع الحقوق محفوظة — صُنعت لتدوم بأعلى جودة.</p>
           
           {/* Payment Badges */}
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-white font-medium">الدفع عند الاستلام (COD)</span>
             <span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-white font-medium">فيزا / ماستركارد</span>
             <span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-white font-medium">ميزة (Meeza)</span>

@@ -92,7 +92,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
   return (
     <>
       {/* 1. Top Announcement Bar — Trust & Delivery Signals */}
-      <div className="w-full bg-obsidian-950 text-ivory-50 text-[11px] sm:text-xs py-2 px-4 border-b border-obsidian-800">
+      <div className="w-full bg-obsidian-950 text-ivory-50 text-xs sm:text-xs py-2 px-4 border-b border-obsidian-800">
         <div className="container mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3 mx-auto sm:mx-0">
             <span className="inline-flex items-center gap-1.5 font-medium">
@@ -109,7 +109,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-4 text-[11px] text-white/80">
+          <div className="hidden sm:flex items-center gap-4 text-xs text-white/80">
             <Link
               href="/track-order"
               className="inline-flex items-center gap-1 text-gold-500 hover:underline transition-colors font-semibold cursor-pointer"
@@ -150,14 +150,14 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
               className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded-lg py-1 px-1 transition-transform active:scale-98"
               aria-label="الصفحة الرئيسية لـ VARELLION"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-900 text-gold-500 font-cinzel font-black text-xl shadow-xs border border-gold-500/40">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-obsidian-900 text-gold-500 font-cinzel font-bold text-xl shadow-xs border border-gold-500/40">
                 V
               </span>
               <div className="hidden sm:flex flex-col text-start">
                 <span className="font-cinzel font-bold text-lg tracking-[0.14em] text-white leading-none">
                   VARELLION
                 </span>
-                <span className="text-[9px] uppercase font-bold tracking-[0.24em] text-gold-500 leading-tight mt-0.5">
+                <span className="text-xs uppercase font-bold tracking-[0.24em] text-gold-500 leading-tight mt-0.5">
                   Accessories & Time
                 </span>
               </div>
@@ -183,7 +183,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                   >
                     <span>{item.titleAr}</span>
                     {item.badge && (
-                      <span className="mr-1.5 inline-block rounded-md bg-gold-500/15 text-gold-400 border border-gold-500/30 px-1.5 py-0.2 text-[10px] font-bold">
+                      <span className="mr-1.5 inline-block rounded-md bg-gold-500/15 text-gold-400 border border-gold-500/30 px-1.5 py-0.2 text-xs font-bold">
                         {item.badge}
                       </span>
                     )}
@@ -209,7 +209,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
               <span className="hidden xl:inline text-xs">
                 ابحث عن ساعة أو محفظة…
               </span>
-              <kbd className="hidden lg:inline-flex items-center rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/70">
+              <kbd className="hidden lg:inline-flex items-center rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-xs text-white/70">
                 ⌘K
               </kbd>
             </button>
@@ -231,7 +231,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                   aria-haspopup="menu"
                   aria-label={`قائمة حساب المستخدم: ${user.username}`}
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 border border-gold-500/40 text-xs font-black shadow-xs shrink-0">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 border border-gold-500/40 text-xs font-bold shadow-xs shrink-0">
                     {user.username
                       ? user.username.charAt(0).toUpperCase()
                       : 'V'}
@@ -261,7 +261,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                   >
                     {/* User Header Profile Card */}
                     <div className="flex items-center gap-3 p-2.5 rounded-lg bg-obsidian-950/80 border border-obsidian-800 text-start">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian-900 text-gold-500 font-cinzel font-black text-sm border border-gold-500/35">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian-900 text-gold-500 font-cinzel font-bold text-sm border border-gold-500/35">
                         {user.username
                           ? user.username.charAt(0).toUpperCase()
                           : 'V'}
@@ -274,17 +274,17 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                           {user.role === 'ADMIN' ? (
                             <Badge
                               variant="luxury"
-                              className="text-[9px] py-0 px-1.5 shrink-0"
+                              className="text-xs py-0 px-1.5 shrink-0"
                             >
                               أدمن
                             </Badge>
                           ) : (
-                            <span className="text-[10px] text-gold-500 font-bold shrink-0">
+                            <span className="text-xs text-gold-500 font-bold shrink-0">
                               عميل VARELLION
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-white/60 truncate mt-0.5">
+                        <p className="text-xs text-white/60 truncate mt-0.5">
                           {user.email}
                         </p>
                       </div>
@@ -304,7 +304,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                           <span className="text-xs font-bold">
                             الملف الشخصي وعناويني
                           </span>
-                          <span className="text-[10px] text-white/60 font-normal">
+                          <span className="text-xs text-white/60 font-normal">
                             إدارة العناوين والبيانات
                           </span>
                         </div>
@@ -321,7 +321,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                         </div>
                         <div className="flex flex-col">
                           <span className="text-xs font-bold">تتبع طلباتي</span>
-                          <span className="text-[10px] text-white/60 font-normal">
+                          <span className="text-xs text-white/60 font-normal">
                             متابعة شحناتك الحالية
                           </span>
                         </div>
@@ -329,7 +329,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
 
                       {user.role === 'ADMIN' && (
                         <div className="pt-1 space-y-1 border-t border-obsidian-800 mt-1">
-                          <p className="px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-white/50">
+                          <p className="px-3 pt-1 pb-0.5 text-xs font-bold uppercase tracking-wider text-white/50">
                             إدارة المتجر
                           </p>
 
@@ -349,7 +349,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               <span className="text-xs font-bold">
                                 لوحة تحكم الإدارة
                               </span>
-                              <span className="text-[10px] text-white/60 font-normal">
+                              <span className="text-xs text-white/60 font-normal">
                                 الإحصائيات ونظرة عامة
                               </span>
                             </div>
@@ -371,7 +371,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               <span className="text-xs font-bold">
                                 الطلبات الواردة
                               </span>
-                              <span className="text-[10px] text-white/60 font-normal">
+                              <span className="text-xs text-white/60 font-normal">
                                 متابعة وتحديث حالات الطلبات
                               </span>
                             </div>
@@ -390,7 +390,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                               <span className="text-xs font-bold">
                                 بروفايلات العملاء
                               </span>
-                              <span className="text-[10px] text-white/60 font-normal">
+                              <span className="text-xs text-white/60 font-normal">
                                 إدارة العملاء وحساباتهم
                               </span>
                             </div>
@@ -442,11 +442,11 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
               />
               <span className="hidden sm:inline text-xs font-bold">السلة</span>
               {effectiveCartCount > 0 ? (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gold-500 text-obsidian-950 text-[11px] font-black shadow-xs animate-in zoom-in">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gold-500 text-obsidian-950 text-xs font-bold shadow-xs animate-in zoom-in">
                   {effectiveCartCount}
                 </span>
               ) : (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white text-[11px] font-semibold">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white text-xs font-semibold">
                   0
                 </span>
               )}

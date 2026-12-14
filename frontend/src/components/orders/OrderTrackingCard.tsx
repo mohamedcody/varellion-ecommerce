@@ -78,12 +78,12 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
         <CardHeader className="bg-muted/30 border-b border-border/50 pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                 تفاصيل بوليصة الشحن
               </span>
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h2 className="text-lg md:text-xl font-black font-mono text-foreground">
+                <h2 className="text-lg md:text-xl font-bold font-mono text-foreground">
                   {order.orderNumber}
                 </h2>
               </div>
@@ -180,7 +180,7 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
               {order.customerNotes && (
                 <div className="pt-2 border-t border-border/50 flex justify-between">
                   <span className="text-muted-foreground">ملاحظات للمندوب:</span>
-                  <span className="text-foreground italic max-w-[65%] text-end">
+                  <span className="text-foreground font-medium max-w-[65%] text-end">
                     “{order.customerNotes}”
                   </span>
                 </div>
@@ -195,7 +195,7 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                 <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
                 <span>ضمان <span translate="no">VARELLION</span> الملكي وخدمة العملاء</span>
               </div>
-              <p className="text-muted-foreground leading-relaxed text-[11px]">
+              <p className="text-muted-foreground leading-relaxed text-xs">
                 يحق لك فحص ومعاينة الشحنة بالكامل مع مندوب الشحن قبل سداد أي مبالغ نقدية. إذا كان لديك أي استفسار حول موعد وصول المندوب، تواصل معنا مباشرة.
               </p>
 
@@ -259,12 +259,12 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                             <p className="font-bold text-foreground truncate text-xs" title={item.productNameAr}>
                               {item.productNameAr}
                             </p>
-                            <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            <p className="text-xs text-muted-foreground font-mono mt-0.5">
                               كود: {item.productSku || (item as unknown as { sku?: string }).sku} • الكمية: {item.quantity}
                             </p>
                           </div>
                         </div>
-                        <span className="font-black text-foreground shrink-0 text-xs tabular-nums">
+                        <span className="font-bold text-foreground shrink-0 text-xs tabular-nums">
                           {price.toLocaleString('ar-EG')} ج.م
                         </span>
                       </div>
@@ -297,9 +297,9 @@ export function OrderTrackingCard({ order }: OrderTrackingCardProps) {
                   </span>
                 </div>
 
-                <div className="flex justify-between items-baseline pt-2.5 border-t border-border font-black text-sm text-foreground">
+                <div className="flex justify-between items-baseline pt-2.5 border-t border-border font-bold text-sm text-foreground">
                   <span>{paymentDisplay.totalLabel}</span>
-                  <span className="text-lg text-primary font-black tabular-nums">
+                  <span className="text-lg text-primary font-bold tabular-nums">
                     {(order.totalAmount ?? 0).toLocaleString('ar-EG')}{' '}
                     <span className="text-xs font-bold text-foreground">ج.م</span>
                   </span>

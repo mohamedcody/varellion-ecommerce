@@ -56,7 +56,7 @@ export function CartDrawer() {
           <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-obsidian-950 text-gold-500 mb-5 border border-gold-500/30 shadow-xs">
             <PackageOpen className="h-10 w-10 text-gold-500" aria-hidden="true" />
           </div>
-          <h3 className="text-lg font-black text-foreground mb-2">
+          <h3 className="text-lg font-bold text-foreground mb-2">
             سلة مشترياتك فارغة حالياً
           </h3>
           <p className="text-xs text-muted-foreground max-w-xs leading-relaxed mb-8">
@@ -106,7 +106,7 @@ export function CartDrawer() {
                         loading="lazy"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[10px] text-muted-foreground">
+                      <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
                         لا صورة
                       </div>
                     )}
@@ -124,14 +124,14 @@ export function CartDrawer() {
                     </Link>
 
                     {/* SKU Indicator */}
-                    <div className="text-[11px] font-mono text-muted-foreground">
+                    <div className="text-xs font-mono text-muted-foreground">
                       كود: {item.product.sku}
                     </div>
 
                     {/* Price in EGP */}
-                    <div className="text-xs font-black text-foreground tabular-nums">
+                    <div className="text-xs font-bold text-foreground tabular-nums">
                       {item.product.price.toLocaleString('ar-EG')}{' '}
-                      <span className="font-bold text-[10px] text-muted-foreground">ج.م</span>
+                      <span className="font-bold text-xs text-muted-foreground">ج.م</span>
                     </div>
 
                     {/* Quantity Buttons & Delete */}
@@ -148,7 +148,7 @@ export function CartDrawer() {
                         </button>
 
                         {/* Current Quantity */}
-                        <span className="min-w-[28px] text-center text-xs font-black text-foreground tabular-nums">
+                        <span className="min-w-[28px] text-center text-xs font-bold text-foreground tabular-nums">
                           {item.quantity}
                         </span>
 
@@ -182,7 +182,7 @@ export function CartDrawer() {
 
                     {/* Stock Limit Warning */}
                     {isMaxStock && (
-                      <p className="text-[10px] text-amber-800 font-semibold pt-0.5">
+                      <p className="text-xs text-amber-800 font-semibold pt-0.5">
                         أقصى كمية متوفرة في المخزون حالياً ({item.product.availableStock} قطع)
                       </p>
                     )}
@@ -208,7 +208,7 @@ export function CartDrawer() {
                         تهانينا! طلبيتك مؤهلة للشحن المجاني
                       </span>
                     ) : (
-                      <span className="text-muted-foreground font-medium text-[11px]">
+                      <span className="text-muted-foreground font-medium text-xs">
                         أضف بـ <strong className="text-foreground font-bold">{remaining.toLocaleString('ar-EG')} ج.م</strong> إضافية للحصول على <strong className="text-primary font-bold">شحن مجاني</strong>
                       </span>
                     )}
@@ -229,14 +229,14 @@ export function CartDrawer() {
               <span className="text-sm font-semibold text-muted-foreground">
                 المجموع الفرعي ({totalItems} قطع):
               </span>
-              <span className="text-xl font-black text-foreground tabular-nums">
+              <span className="text-xl font-bold text-foreground tabular-nums">
                 {subtotal.toLocaleString('ar-EG')}{' '}
                 <span className="text-xs font-bold text-muted-foreground">ج.م</span>
               </span>
             </div>
 
             {/* Approved Shipping Disclaimer */}
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               المجموع الفرعي لا يشمل رسوم الشحن. تُحدد وتُضاف رسوم التوصيل في الخطوة التالية وفقاً للمحافظة المحددة وطرق الشحن المعتمدة.
             </p>
 

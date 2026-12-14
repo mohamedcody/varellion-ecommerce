@@ -46,12 +46,12 @@ export function MobileNav({ isOpen, onClose, onOpenSearch }: MobileNavProps) {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 font-cinzel font-black text-sm border border-gold-500/40">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-obsidian-950 text-gold-500 font-cinzel font-bold text-sm border border-gold-500/40">
                       {user.username ? user.username.charAt(0).toUpperCase() : 'V'}
                     </div>
                     <div className="min-w-0 text-xs">
                       <p className="font-bold text-foreground truncate">{user.username}</p>
-                      <p className="text-[10px] text-muted-foreground truncate">{user.email}</p>
+                      <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                     </div>
                   </div>
                   <button
@@ -159,7 +159,7 @@ export function MobileNav({ isOpen, onClose, onOpenSearch }: MobileNavProps) {
                       {item.badge && (
                         <Badge
                           variant={item.badgeColor || 'default'}
-                          className="text-[10px] px-2 py-0.5"
+                          className="text-xs px-2 py-0.5"
                         >
                           {item.badge}
                         </Badge>
@@ -204,8 +204,8 @@ export function MobileNav({ isOpen, onClose, onOpenSearch }: MobileNavProps) {
 
         {/* Footer info inside Drawer */}
         <div className="pt-6 border-t border-border text-center text-xs text-muted-foreground">
-          <p className="font-cinzel font-black tracking-widest text-foreground">VARELLION</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">ساعات فاخرة وجلود طبيعية 100%</p>
+          <p className="font-cinzel font-bold tracking-widest text-foreground">VARELLION</p>
+          <p className="text-xs text-muted-foreground mt-0.5">ساعات فاخرة وجلود طبيعية 100%</p>
         </div>
       </div>
     </Sheet>

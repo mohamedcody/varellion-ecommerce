@@ -13,12 +13,12 @@ const FAQS = [
     a: 'نضمن لك حق الاستبدال والاسترجاع الكامل خلال 14 يوماً من تاريخ الاستلام وفقاً للائحة جهاز حماية المستهلك المصري، طالما أن القطعة بحالتها الأصلية وغير مستخدمة ومعها علبتها وكافة ملحقاتها.',
   },
   {
-    q: 'إزاي أضمن كواليتي وخامة المحافظ والإكسسوارات؟',
-    a: 'بنختار محافظ وإكسسوارات بخامات ممتازة وتقفيل عالي الجودة يدوم معاك، والأهم إنك مش هتدفع بناءً على كلامنا: بتفتح الشحنة مع المندوب وتفحص خامة المحفظة وملمسها وخياطتها بنفسك قبل ما تدفع أي جنيه.',
+    q: 'كيف أضمن جودة وخامة المحافظ والإكسسوارات؟',
+    a: 'ننتقي محافظ وإكسسوارات بخامات متينة وتقفيل عالي الجودة يدوم طويلاً، والأهم أنك لا تدفع بناءً على الوصف فقط: تفتح الشحنة مع المندوب وتفحص خامة المحفظة وملمسها وخياطتها بنفسك قبل سداد أي مبلغ.',
   },
   {
-    q: 'إيه اللي يضمن لي دقة وشغل الساعات المعروضة؟',
-    a: 'كل ساعة بنفرزها وبنجرب حركتها وعقاربها وبطاريتها قبل ما تطلع في الشحن، ومعاك حق فحص الساعة وتجربتها على معصمك أول ما المندوب يوصلك، ومعاك كمان ضمان استبدال واسترجاع 14 يوم.',
+    q: 'ما الذي يضمن دقة وجودة الساعات المعروضة؟',
+    a: 'نفحص كل ساعة ونختبر حركتها وعقاربها وبطاريتها قبل الشحن، ولك كامل الحق في معاينة الساعة وتجربتها على معصمك عند وصول المندوب، مع ضمان استبدال واسترجاع لمدة 14 يوماً.',
   },
   {
     q: 'كم تستغرق مدة توصيل الطلب لمحافظتي؟',
@@ -38,15 +38,15 @@ export function HomeFaq() {
   };
 
   return (
-    <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-[#0E0F11]">
+    <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-obsidian-950">
       <div className="container mx-auto max-w-4xl space-y-10">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#C5A059]/30 bg-[#C5A059]/10 px-3.5 py-1 text-xs font-semibold text-[#C5A059]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-gold-500/10 px-3.5 py-1 text-xs font-semibold text-gold-500">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>إجابات واضحة لجميع استفساراتك</span>
           </div>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight text-balance">
-            الأسئلة الشائعة وحسم التردد
+            الأسئلة الشائعة
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed text-pretty">
             كل ما تحتاج معرفته عن سياسة المعاينة، جودة الموديلات، وسرعة الشحن.
@@ -60,7 +60,7 @@ export function HomeFaq() {
             return (
               <div
                 key={idx}
-                className="rounded-xl border border-white/10 bg-[#141619] overflow-hidden transition-colors"
+                className="rounded-xl border border-white/10 bg-obsidian-900 overflow-hidden transition-colors"
               >
                 <button
                   type="button"
@@ -73,7 +73,7 @@ export function HomeFaq() {
                   </span>
                   <div
                     className={`p-1.5 rounded-lg bg-white/5 text-zinc-400 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isOpen ? 'rotate-180 text-[#C5A059]' : ''
+                      isOpen ? 'rotate-180 text-gold-500' : ''
                     }`}
                   >
                     <ChevronDown className="w-4 h-4" />

@@ -36,10 +36,10 @@ const REVIEWS = [
 
 export function CustomerReviews() {
   return (
-    <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-[#111317]">
+    <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-obsidian-900">
       <div className="container mx-auto max-w-6xl space-y-12">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#C5A059]/30 bg-[#C5A059]/10 px-3.5 py-1 text-xs font-semibold text-[#C5A059]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-gold-500/10 px-3.5 py-1 text-xs font-semibold text-gold-500">
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>تجارب حقيقية موثقة</span>
           </div>
@@ -55,11 +55,11 @@ export function CustomerReviews() {
           {REVIEWS.map((rev, idx) => (
             <div
               key={idx}
-              className="rounded-2xl border border-white/10 bg-[#161920] p-6 space-y-4 text-start flex flex-col justify-between hover:border-white/20 transition-colors shadow-sm"
+              className="rounded-2xl border border-white/10 bg-obsidian-850 p-6 space-y-4 text-start flex flex-col justify-between hover:border-white/20 transition-colors shadow-sm"
             >
               <div className="space-y-3">
                 {/* Star rating */}
-                <div className="flex items-center gap-1 text-[#C5A059]">
+                <div className="flex items-center gap-1 text-gold-500">
                   {Array.from({ length: rev.rating }).map((_, i) => (
                     <Star key={i} className="w-4 h-4 fill-current" />
                   ))}
@@ -75,11 +75,11 @@ export function CustomerReviews() {
               <div className="pt-4 border-t border-white/5 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-sm text-white">{rev.name}</h4>
-                  <span className="text-[11px] text-zinc-500 font-mono">{rev.date}</span>
+                  <span className="text-xs text-zinc-500 font-mono">{rev.date}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-zinc-400">
                   <span className="flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#C5A059]" />
+                    <MapPin className="w-3 h-3 text-gold-500" />
                     {rev.location}
                   </span>
                   <span>•</span>
@@ -88,7 +88,7 @@ export function CustomerReviews() {
                     شراء مؤكد
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-500 truncate pt-1">
+                <p className="text-xs text-zinc-500 truncate pt-1">
                   القطعة: {rev.product}
                 </p>
               </div>
