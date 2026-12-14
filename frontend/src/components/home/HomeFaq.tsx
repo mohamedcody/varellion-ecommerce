@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { buildFaqSchema } from '@/lib/seo/schema';
 
 const FAQS = [
   {
@@ -37,8 +39,11 @@ export function HomeFaq() {
     setOpenIdx((prev) => (prev === idx ? null : idx));
   };
 
+  const faqSchema = buildFaqSchema(FAQS);
+
   return (
     <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-obsidian-950">
+      <JsonLd data={faqSchema} id="home-faq-schema" />
       <div className="container mx-auto max-w-4xl space-y-10">
         <div className="text-center space-y-3 max-w-2xl mx-auto">
           <div className="inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-gold-500/10 px-3.5 py-1 text-xs font-semibold text-gold-500">

@@ -161,6 +161,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/guides/best-mens-watches-egypt" className="hover:text-gold-500 transition-colors">
+                  دليل اختيار أفضل ساعة رجالي
+                </Link>
+              </li>
+              <li>
                 <Link href="/policies/terms" className="hover:text-gold-500 transition-colors">
                   الشروط والأحكام وضمان الأصالة
                 </Link>

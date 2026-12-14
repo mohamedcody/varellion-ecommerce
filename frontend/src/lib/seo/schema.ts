@@ -173,3 +173,23 @@ export function buildBreadcrumbSchema(items: { name: string; item?: string; url?
     })),
   };
 }
+
+
+/**
+ * FAQPage Schema (Homepage / Buying Guides)
+ * Enables rich FAQ answers in Google Search and direct extraction by AI answer engines.
+ */
+export function buildFaqSchema(faqs: ReadonlyArray<{ q: string; a: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  };
+}
