@@ -133,7 +133,7 @@ export default async function HomePage() {
               </div>
 
               {/* Main Headline with dark theme approved text gradient */}
-              <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-balance max-w-[680px] leading-[1.2] bg-gradient-to-l from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[2.75rem] xl:text-6xl font-bold tracking-tight text-balance max-w-[680px] leading-[1.2] bg-gradient-to-l from-white via-zinc-100 to-zinc-400 bg-clip-text text-transparent">
                 ساعات فاخرة ومحافظ جلد طبيعي وإكسسوارات رجالية بأعلى جودة في مصر
               </h1>
 
@@ -278,7 +278,7 @@ export default async function HomePage() {
                 <Award className="h-3.5 w-3.5 text-gold-500" aria-hidden="true" />
                 <span>الخيارات الأكثر طلباً في مصر</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight">
+              <h2 className="text-xl sm:text-2xl lg:text-3xl xl:text-4xl font-bold text-white tracking-tight">
                 الأكثر طلباً ومبيعاً
               </h2>
             </div>
@@ -317,7 +317,7 @@ export default async function HomePage() {
       <section className="w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-obsidian-900 border-b border-white/10">
         <div className="container mx-auto max-w-7xl space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl xl:text-4xl font-bold text-white tracking-tight">
               استكشف مجموعاتنا المميزة
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
@@ -393,7 +393,7 @@ export default async function HomePage() {
               <span>ابدأ تجربتك اليوم بدون أي تردد</span>
             </span>
 
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight text-balance leading-snug">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl xl:text-4xl font-bold text-white tracking-tight text-balance leading-snug">
               جاهز لترقية مظهرك اليوم؟ اطلب قطعتك الآن وعاينها بنفسك قبل الدفع
             </h2>
 
