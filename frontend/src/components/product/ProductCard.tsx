@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Product } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -94,17 +95,16 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               const isSecondaryHover = activeImageIndex === 0 && idx === 1;
 
               return (
-                <img
+                <Image
                   key={img.imageId || idx}
-                  src={img.imageUrl}
+                  src={img.imageUrl || FALLBACK_IMAGE}
                   alt={img.altAr || product.nameAr}
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = FALLBACK_IMAGE;
-                  }}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  priority={idx === 0}
+                  unoptimized={(img.imageUrl || FALLBACK_IMAGE).startsWith('data:')}
                   className={cn(
-                    'absolute inset-0 h-full w-full object-cover object-center transition-[opacity,transform] duration-500 ease-out',
+                    'object-cover object-center transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
                     isCurrent
                       ? 'opacity-100 z-1 scale-100 group-hover:scale-105'
                       : isSecondaryHover
