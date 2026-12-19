@@ -1,5 +1,6 @@
 import '@/styles/globals.css';
 import type { Metadata } from 'next';
+import { Tajawal, Cinzel } from 'next/font/google';
 import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
 import { Header } from '@/components/layout/Header';
@@ -10,6 +11,21 @@ import { UtmTracker } from '@/components/providers/UtmTracker';
 import { getBaseSiteUrl } from '@/lib/url';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { buildOrganizationSchema, buildWebSiteSchema } from '@/lib/seo/schema';
+
+
+const tajawal = Tajawal({
+  subsets: ['arabic', 'latin'],
+  weight: ['400', '500', '700'],
+  variable: '--font-tajawal',
+  display: 'swap',
+});
+
+const cinzel = Cinzel({
+  subsets: ['latin'],
+  weight: ['600', '700'],
+  variable: '--font-cinzel',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseSiteUrl()),
@@ -30,18 +46,8 @@ export default function RootLayout({
   const webSiteSchema = buildWebSiteSchema();
 
   return (
-    <html lang="ar" dir="rtl" className="scroll-smooth">
+    <html lang="ar" dir="rtl" className={`scroll-smooth ${tajawal.variable} ${cinzel.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Tajawal:wght@400;500;700&display=swap"
-          rel="stylesheet"
-        />
         <JsonLd data={organizationSchema} id="organization-schema" />
         <JsonLd data={webSiteSchema} id="website-schema" />
       </head>

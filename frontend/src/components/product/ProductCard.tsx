@@ -75,7 +75,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   };
 
   return (
-    <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-obsidian-900 shadow-lg transition-all duration-300 hover:border-gold-500/60 hover:shadow-2xl hover:-translate-y-1 text-start">
+    <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-obsidian-900 shadow-lg transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold-500/60 hover:shadow-2xl hover:-translate-y-1 text-start">
       {/* Product Image Frame with Dual-Image Luxury Crossfade & Mobile Gestures */}
       <div
         className="relative aspect-square sm:aspect-4/5 w-full overflow-hidden bg-obsidian-950 select-none rounded-t-2xl"

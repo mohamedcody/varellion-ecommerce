@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { catalogService } from '@/services/api';
 import { Product, Category } from '@/types';
 import { cn } from '@/lib/utils';
@@ -43,11 +44,14 @@ function HeroVisualCard({
         className
       )}
     >
-      <img
+      <Image
         src={image || FALLBACK_IMAGE}
         alt={product?.nameAr || 'ساعة VARELLION الفاخرة'}
-        className="h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-        loading="eager"
+        fill
+        sizes="(max-width: 1024px) 100vw, 50vw"
+        priority
+        unoptimized={(image || FALLBACK_IMAGE).startsWith('data:')}
+        className="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
       />
 
       {/* Dark Luxury Vignette Overlay */}
