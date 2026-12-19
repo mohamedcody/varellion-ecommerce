@@ -340,11 +340,13 @@ export default async function HomePage() {
                   href={`/products?category=${cat.slug}`}
                   className="group relative flex flex-col justify-end overflow-hidden rounded-2xl border border-white/10 bg-obsidian-950 p-6 min-h-[300px] shadow-sm hover:border-[#C5A059]/60 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] text-start"
                 >
-                  <img
+                  <Image
                     src={categoryCover || FALLBACK_IMAGE}
                     alt={cat.nameAr}
-                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 opacity-60 group-hover:opacity-75"
-                    loading="lazy"
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    unoptimized={(categoryCover || FALLBACK_IMAGE).startsWith('data:')}
+                    className="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 opacity-60 group-hover:opacity-75"
                   />
 
                   {/* Dark Obsidian Vignette */}
