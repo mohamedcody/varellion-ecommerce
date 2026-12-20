@@ -71,7 +71,7 @@ public class AdminCustomerController {
     @PatchMapping("/{customerId}/status")
     public ResponseEntity<ApiResponse<AdminCustomerDetailDto>> toggleCustomerStatus(
             @PathVariable UUID customerId,
-            @RequestBody ToggleProductStatusRequest request
+            @jakarta.validation.Valid @RequestBody ToggleProductStatusRequest request
     ) {
         AdminCustomerDetailDto updated = customerService.toggleCustomerStatus(
                 customerId,

@@ -16,6 +16,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export interface ProductDetailClientProps {
   product: Product;
@@ -95,13 +96,16 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           {/* Main Visual Display */}
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/10 bg-[#141619] shadow-md group">
             {selectedImage ? (
-              <img
+              <Image
                 src={selectedImage}
                 alt={product.nameAr}
-                className="h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                priority
+                className="object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
               />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-zinc-500 text-xs">
+              <div className="flex h-full w-full items-center justify-center text-zinc-400 text-xs">
                 لا توجد صورة
               </div>
             )}
@@ -140,7 +144,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                   aria-label={`عرض صورة رقم ${idx + 1} من ${product.images.length}`}
                   aria-pressed={selectedImage === img.imageUrl}
                 >
-                  <img src={img.imageUrl} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+                  <Image src={img.imageUrl} alt="" aria-hidden="true" fill sizes="80px" loading="lazy" className="object-cover" />
                 </button>
               ))}
             </div>
@@ -316,7 +320,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       <div className="space-y-4 pt-6 border-t border-white/10">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[#C5A059]" aria-hidden="true" />
-          <h3 className="font-bold text-base text-white">المواصفات الفنية والحرفية المعتمدة:</h3>
+          <h2 className="font-bold text-base text-white">المواصفات الفنية والحرفية المعتمدة:</h2>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-[#141619] overflow-hidden text-xs sm:text-sm shadow-xs">
@@ -376,16 +380,20 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
       {/* Sticky Bottom Buy Bar on Mobile (hidden when product is out of stock to preserve screen real estate) */}
       <div
+        aria-hidden={!(showStickyBar && (product.availableStock ?? 0) > 0)}
         className={`fixed bottom-0 inset-x-0 z-40 lg:hidden bg-[#0E0F11]/95 backdrop-blur-md border-t border-white/10 p-3.5 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          showStickyBar && (product.availableStock ?? 0) > 0 ? 'translate-y-0' : 'translate-y-full pointer-events-none'
+          showStickyBar && (product.availableStock ?? 0) > 0 ? 'translate-y-0 visible' : 'translate-y-full pointer-events-none invisible'
         }`}
       >
         <div className="flex items-center justify-between gap-3 max-w-md mx-auto">
           <div className="flex items-center gap-2.5 min-w-0">
             {selectedImage && (
-              <img
+              <Image
                 src={selectedImage}
                 alt=""
+                width={44}
+                height={44}
+                loading="lazy"
                 className="w-11 h-11 rounded-lg object-cover border border-white/10 shrink-0"
               />
             )}

@@ -21,6 +21,7 @@ export function Sheet({
   title,
   className,
 }: SheetProps) {
+  const titleId = React.useId();
   const sheetContentRef = React.useRef<HTMLDivElement>(null);
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
 
@@ -92,7 +93,7 @@ export function Sheet({
       className="fixed inset-0 z-50 flex"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? 'sheet-title' : undefined}
+      aria-labelledby={title ? titleId : undefined}
     >
       {/* Backdrop */}
       <div
@@ -112,16 +113,17 @@ export function Sheet({
       >
         <div className="flex items-center justify-between border-b pb-4">
           {title && (
-            <h2 id="sheet-title" className="text-lg font-bold tracking-tight text-foreground">
+            <h2 id={titleId} className="text-lg font-bold tracking-tight text-foreground">
               {title}
             </h2>
           )}
           <button
+            type="button"
             onClick={onClose}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mr-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mr-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="إغلاق الدرج"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

@@ -43,6 +43,7 @@ public class OrderController {
          }
          String username = userDetails.getUsername();
          OrderResponseDto created = idempotencyService.execute(
+             "user:" + username,
              idempotencyKey,
              () -> orderService.createOrder(username, request)
          );
@@ -58,7 +59,9 @@ public class OrderController {
                    @RequestHeader (value = "Idempotency-Key" , required = false ) String idempotencyKey,
                    @Valid @RequestBody CreateOrderRequest request 
      ){
+         String guestScope = "guest:" + OrderService.normalizeEgyptianPhone(request.getCustomerPhone());
          OrderResponseDto created = idempotencyService.execute(
+             guestScope,
              idempotencyKey,
              () -> orderService.createOrder(null, request)
          );

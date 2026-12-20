@@ -100,7 +100,7 @@ function LoginFormContent() {
               VARELLION
             </span>
           </div>
-          <CardTitle className="text-2xl font-bold text-foreground">
+          <CardTitle as="h1" className="text-2xl font-bold text-foreground">
             تسجيل دخول العميل
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">

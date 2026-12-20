@@ -74,7 +74,7 @@ export function AdminSidebar({
     <div className="flex flex-col h-full select-none" dir="rtl">
       {/* Brand Header */}
       <div className="p-6 border-b border-white/10 flex items-center justify-between">
-        <Link href="/admin/dashboard" className="block focus:outline-hidden" onClick={isMobile ? onClose : undefined}>
+        <Link href="/admin/dashboard" className="block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059]" onClick={isMobile ? onClose : undefined}>
           <span className="font-serif text-xl tracking-[0.2em] font-bold text-[#C5A059]">
             VARELLION
           </span>
@@ -100,11 +100,11 @@ export function AdminSidebar({
             return (
               <div
                 key={item.href}
-                className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-zinc-500 bg-white/[0.01] cursor-not-allowed select-none opacity-60"
+                className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-zinc-400 bg-white/[0.01] cursor-not-allowed select-none opacity-80"
                 title={`${item.name} (قيد الإعداد والتطوير)`}
               >
                 <div className="flex items-center gap-3">
-                  <Icon className="w-5 h-5 text-zinc-600" />
+                  <Icon className="w-5 h-5 text-zinc-400" aria-hidden="true" />
                   <span>{item.name}</span>
                 </div>
                 {item.badge && (

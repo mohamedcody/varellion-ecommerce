@@ -214,7 +214,7 @@ export function OrderTrackingTimeline({ status, createdAt, updatedAt, governorat
                     isCurrent
                       ? 'bg-primary text-primary-foreground shadow-sm'
                       : isCompleted
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'bg-muted text-muted-foreground'
                   )}
                 >
@@ -275,7 +275,7 @@ export function OrderTrackingTimeline({ status, createdAt, updatedAt, governorat
               تم تسليم الطلب بنجاح للعميل — اكتملت جميع مراحل الشحن والتوصيل.
             </span>
           </span>
-          <span className="text-[11px] bg-emerald-600 text-white font-bold px-2.5 py-0.5 rounded-full self-start sm:self-auto">
+          <span className="text-[11px] bg-emerald-700 text-white font-bold px-2.5 py-0.5 rounded-full self-start sm:self-auto">
             تم التسليم بنجاح
           </span>
         </div>

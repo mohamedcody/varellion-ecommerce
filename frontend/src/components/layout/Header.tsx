@@ -33,11 +33,7 @@ interface HeaderProps {
 
 export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
   const pathname = usePathname();
-
-  // Completely isolate admin dashboard from public consumer header
-  if (pathname?.startsWith('/admin')) {
-    return null;
-  }
+  const isAdminRoute = Boolean(pathname?.startsWith('/admin'));
 
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
@@ -52,7 +48,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
 
   // Close user dropdown menu when clicking outside or pressing Escape
   React.useEffect(() => {
-    if (!isUserMenuOpen) return;
+    if (isAdminRoute || !isUserMenuOpen) return;
 
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -75,10 +71,12 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isUserMenuOpen]);
+  }, [isAdminRoute, isUserMenuOpen]);
 
   // Global keyboard shortcut for Search (Ctrl+K / Cmd+K)
   React.useEffect(() => {
+    if (isAdminRoute) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
@@ -87,7 +85,12 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isAdminRoute]);
+
+  // Completely isolate admin dashboard from public consumer header
+  if (isAdminRoute) {
+    return null;
+  }
 
   return (
     <>
@@ -183,7 +186,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                   >
                     <span>{item.titleAr}</span>
                     {item.badge && (
-                      <span className="mr-1.5 inline-block rounded-md bg-gold-500/15 text-gold-400 border border-gold-500/30 px-1.5 py-0.2 text-xs font-bold">
+                      <span className="mr-1.5 inline-block rounded-md bg-gold-500/15 text-gold-500 border border-gold-500/30 px-1.5 py-0.2 text-xs font-bold">
                         {item.badge}
                       </span>
                     )}
@@ -260,7 +263,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                     )}
                   >
                     {/* User Header Profile Card */}
-                    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-obsidian-950/80 border border-obsidian-800 text-start">
+                    <div role="none" className="flex items-center gap-3 p-2.5 rounded-lg bg-obsidian-950/80 border border-obsidian-800 text-start">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-obsidian-900 text-gold-500 font-cinzel font-bold text-sm border border-gold-500/35">
                         {user.username
                           ? user.username.charAt(0).toUpperCase()
@@ -290,7 +293,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                       </div>
                     </div>
 
-                    <div className="pt-1 space-y-1">
+                    <div role="group" aria-label="روابط الحساب" className="pt-1 space-y-1">
                       <Link
                         href="/profile"
                         role="menuitem"
@@ -316,7 +319,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                         onClick={() => setIsUserMenuOpen(false)}
                         className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                       >
-                        <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-400 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
+                        <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-500 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                           <Truck className="h-4 w-4" aria-hidden="true" />
                         </div>
                         <div className="flex flex-col">
@@ -328,8 +331,8 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                       </Link>
 
                       {user.role === 'ADMIN' && (
-                        <div className="pt-1 space-y-1 border-t border-obsidian-800 mt-1">
-                          <p className="px-3 pt-1 pb-0.5 text-xs font-bold uppercase tracking-wider text-white/50">
+                        <div role="group" aria-labelledby="admin-menu-group-label" className="pt-1 space-y-1 border-t border-obsidian-800 mt-1">
+                          <p id="admin-menu-group-label" role="presentation" className="px-3 pt-1 pb-0.5 text-xs font-bold uppercase tracking-wider text-white/60">
                             إدارة المتجر
                           </p>
 
@@ -361,7 +364,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                             onClick={() => setIsUserMenuOpen(false)}
                             className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-obsidian-800 font-semibold transition-colors text-start group"
                           >
-                            <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-400 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
+                            <div className="h-7 w-7 rounded-md bg-gold-500/20 flex items-center justify-center text-gold-500 group-hover:bg-gold-500 group-hover:text-obsidian-950 transition-colors shrink-0">
                               <PackageCheck
                                 className="h-4 w-4"
                                 aria-hidden="true"
@@ -399,7 +402,7 @@ export function Header({ cartItemCount, onOpenCart }: HeaderProps) {
                       )}
                     </div>
 
-                    <div className="my-1 border-t border-obsidian-800" />
+                    <div role="separator" className="my-1 border-t border-obsidian-800" />
 
                     <button
                       type="button"

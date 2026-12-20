@@ -311,12 +311,15 @@ export function CheckoutForm({
                 }
               }}
               disabled={isSubmitting}
+              required
+              aria-invalid={Boolean(fieldErrors.shippingDetailedAddress)}
+              aria-describedby={fieldErrors.shippingDetailedAddress ? 'checkout-shippingDetailedAddress-error' : undefined}
               className={`w-full rounded-md border border-input bg-background p-3 text-sm text-foreground ring-offset-background placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors ${
                 fieldErrors.shippingDetailedAddress ? 'border-destructive focus-visible:ring-destructive' : ''
               }`}
             />
             {fieldErrors.shippingDetailedAddress && (
-              <p className="text-xs font-medium text-destructive">
+              <p id="checkout-shippingDetailedAddress-error" role="alert" className="text-xs font-medium text-destructive">
                 {fieldErrors.shippingDetailedAddress}
               </p>
             )}
@@ -359,10 +362,12 @@ export function CheckoutForm({
                 if (fieldErrors.customerNotes) setFieldErrors((prev) => ({ ...prev, customerNotes: undefined }));
               }}
               disabled={isSubmitting}
+              aria-invalid={Boolean(fieldErrors.customerNotes)}
+              aria-describedby={fieldErrors.customerNotes ? 'checkout-customerNotes-error' : undefined}
               className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground ring-offset-background placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 transition-colors"
             />
             {fieldErrors.customerNotes && (
-              <p className="text-xs font-medium text-destructive">
+              <p id="checkout-customerNotes-error" role="alert" className="text-xs font-medium text-destructive">
                 {fieldErrors.customerNotes}
               </p>
             )}

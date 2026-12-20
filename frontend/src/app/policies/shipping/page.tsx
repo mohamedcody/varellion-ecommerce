@@ -5,13 +5,16 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 
 export const metadata = {
+  alternates: {
+    canonical: '/policies/shipping',
+  },
   title: 'سياسة الشحن والتوصيل لكافة المحافظات | VARELLION',
   description: 'تعرف على تفاصيل ومواعيد وأسعار الشحن لـ 27 محافظة في مصر مع متجر VARELLION الفاخر.',
 };
 
 export default function ShippingPolicyPage() {
   return (
-    <main className="min-h-screen bg-background py-10 md:py-16">
+    <div className="min-h-screen bg-background py-10 md:py-16">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl text-start">
         {/* Breadcrumb */}
         <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
@@ -40,7 +43,7 @@ export default function ShippingPolicyPage() {
         <div className="space-y-6">
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <Clock className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>مواعيد وفترات التوصيل</span>
               </CardTitle>
@@ -60,7 +63,7 @@ export default function ShippingPolicyPage() {
 
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>جدول مصاريف الشحن الرسمية للمحافظات</span>
               </CardTitle>
@@ -100,7 +103,7 @@ export default function ShippingPolicyPage() {
 
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>ميزة المعاينة قبل الاستلام والدفع (Inspection First)</span>
               </CardTitle>
@@ -123,6 +126,6 @@ export default function ShippingPolicyPage() {
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

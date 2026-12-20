@@ -48,7 +48,7 @@ export function HowItWorks() {
               >
                 {/* Step indicator header */}
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-2xl font-bold text-[#C5A059]/40 group-hover:text-[#C5A059] transition-colors">
+                  <span className="font-mono text-2xl font-bold text-[#C5A059]/80 group-hover:text-[#C5A059] transition-colors">
                     {item.step}
                   </span>
                   <div className="p-3 rounded-xl bg-[#1A1D20] text-[#C5A059] border border-white/5">

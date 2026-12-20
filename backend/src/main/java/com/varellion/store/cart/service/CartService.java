@@ -71,7 +71,7 @@ public class CartService {
 
         if (existingItemOpt.isPresent()) {
             CartItem existingItem = existingItemOpt.get();
-            int newQuantity = Math.min(existingItem.getQuantity() + request.getQuantity(), availableStock);
+            int newQuantity = (int) Math.min((long) existingItem.getQuantity() + request.getQuantity(), availableStock);
             existingItem.setQuantity(newQuantity);
         } else {
             int initialQuantity = Math.min(request.getQuantity(), availableStock);
@@ -170,7 +170,7 @@ public class CartService {
 
                 if (existingItemOpt.isPresent()) {
                     CartItem existingItem = existingItemOpt.get();
-                    int combined = Math.min(existingItem.getQuantity() + guestItem.getQuantity(), availableStock);
+                    int combined = (int) Math.min((long) existingItem.getQuantity() + guestItem.getQuantity(), availableStock);
                     existingItem.setQuantity(combined);
                 } else {
                     int initial = Math.min(guestItem.getQuantity(), availableStock);

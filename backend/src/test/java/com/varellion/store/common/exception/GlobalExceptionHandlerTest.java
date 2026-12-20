@@ -93,4 +93,19 @@ class GlobalExceptionHandlerTest {
                 .isEqualTo("تم تعديل البيانات بواسطة مستخدم أو عملية أخرى، يرجى تحديث الصفحة والمحاولة مرة أخرى");
         assertThat(response.getBody().getPath()).isEqualTo("/api/orders/VAR-20261109-0001/status");
     }
+
+    @Test
+    @DisplayName("SEC: Should return HTTP 401 Unauthorized (never 500) when JwtException is thrown")
+    void shouldHandleJwtExceptionAsUnauthorized() {
+        io.jsonwebtoken.MalformedJwtException exception =
+                new io.jsonwebtoken.MalformedJwtException("Malformed token");
+
+        ResponseEntity<ErrorResponse> response = exceptionHandler.handleJwtException(exception, request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(401);
+        assertThat(response.getBody().getError()).isEqualTo("Unauthorized");
+        assertThat(response.getBody().getMessage()).isEqualTo("Invalid or expired token");
+    }
 }

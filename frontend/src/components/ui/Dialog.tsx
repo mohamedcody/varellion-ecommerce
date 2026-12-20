@@ -21,6 +21,8 @@ export function Dialog({
   description,
   className,
 }: DialogProps) {
+  const titleId = React.useId();
+  const descriptionId = React.useId();
   const dialogContentRef = React.useRef<HTMLDivElement>(null);
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
 
@@ -91,8 +93,8 @@ export function Dialog({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? 'dialog-title' : undefined}
-      aria-describedby={description ? 'dialog-description' : undefined}
+      aria-labelledby={title ? titleId : undefined}
+      aria-describedby={description ? descriptionId : undefined}
     >
       {/* Backdrop */}
       <div
@@ -110,6 +112,7 @@ export function Dialog({
         )}
       >
         <button
+          type="button"
           onClick={onClose}
           className="absolute left-4 top-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label="إغلاق النافذة"
@@ -119,12 +122,12 @@ export function Dialog({
 
         <div className="space-y-2 pb-4 text-start">
           {title && (
-            <h2 id="dialog-title" className="text-xl font-bold tracking-tight text-foreground">
+            <h2 id={titleId} className="text-xl font-bold tracking-tight text-foreground">
               {title}
             </h2>
           )}
           {description && (
-            <p id="dialog-description" className="text-sm text-muted-foreground">{description}</p>
+            <p id={descriptionId} className="text-sm text-muted-foreground">{description}</p>
           )}
         </div>
 

@@ -39,8 +39,9 @@ export function AdminHeader({ onOpenMobileMenu }: AdminHeaderProps) {
       {/* Left: Mobile Hamburger & Page Title / Breadcrumbs */}
       <div className="flex items-center gap-3 md:gap-4">
         <button
+          type="button"
           onClick={onOpenMobileMenu}
-          className="lg:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors focus:outline-hidden"
+          className="lg:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059]"
           aria-label="فتح القائمة الجانبية"
         >
           <Menu className="w-5 h-5" />
@@ -50,9 +51,9 @@ export function AdminHeader({ onOpenMobileMenu }: AdminHeaderProps) {
           <span className="text-xs font-mono text-gray-400 hidden sm:inline">
             الإدارة /
           </span>
-          <h1 className="text-base sm:text-lg font-bold text-white font-serif">
+          <span className="text-base sm:text-lg font-bold text-white font-serif">
             {getPageTitle()}
-          </h1>
+          </span>
         </div>
       </div>
 
@@ -62,7 +63,8 @@ export function AdminHeader({ onOpenMobileMenu }: AdminHeaderProps) {
         <Link
           href="/"
           target="_blank"
-          className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors hidden sm:flex items-center gap-1.5 text-xs font-medium"
+          rel="noopener noreferrer"
+          className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors hidden sm:flex items-center gap-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A059]"
           title="معاينة المتجر"
         >
           <span>المتجر</span>

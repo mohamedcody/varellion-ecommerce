@@ -165,8 +165,9 @@ export const ordersService = {
         }
       }
 
-      // Demo/Fixture Order for testing if user enters test order number
+      // Demo/Fixture Order strictly disabled in production builds
       if (
+        process.env.NODE_ENV !== 'production' &&
         (cleanNum.toUpperCase() === 'VAR-DEMO-2026' ||
          cleanNum.toUpperCase() === 'VAR-20261028-0001' ||
          cleanNum.toUpperCase() === 'VAR-DEMO-DELIVERED' ||

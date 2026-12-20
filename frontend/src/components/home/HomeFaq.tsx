@@ -70,7 +70,7 @@ export function HomeFaq() {
                 <button
                   type="button"
                   onClick={() => toggle(idx)}
-                  className="w-full p-4 sm:p-5 flex items-center justify-between text-start gap-4 hover:bg-white/[0.02] transition-colors focus:outline-hidden"
+                  className="w-full p-4 sm:p-5 flex items-center justify-between text-start gap-4 hover:bg-white/[0.02] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-inset"
                   aria-expanded={isOpen}
                 >
                   <span className="font-bold text-sm sm:text-base text-white">

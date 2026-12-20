@@ -48,6 +48,17 @@ export const authService = {
   },
 
   /**
+   * Lightweight session probe returning 200 OK { authenticated } so guest page loads
+   * do not trigger expected 400/401 console errors on POST /auth/refresh.
+   */
+  async getSessionStatus(): Promise<{ authenticated: boolean }> {
+    return await requestApi<{ authenticated: boolean }>('/auth/session', {
+      method: 'GET',
+      skipAuth: true,
+    });
+  },
+
+  /**
    * Refresh session using the HttpOnly refresh_token cookie
    * Sends empty body; browser attaches cookie automatically via credentials: 'include'
    */

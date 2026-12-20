@@ -109,7 +109,7 @@ export function TaglineReveal({ className = '' }: TaglineRevealProps) {
                 key={`${word}-${index}`}
                 className="inline-block mx-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
-                  color: isRevealed ? '#FAF9F6' : 'rgba(250, 249, 246, 0.28)',
+                  color: isRevealed ? '#FAF9F6' : 'rgba(250, 249, 246, 0.55)',
                   transform: isRevealed ? 'translateY(0)' : 'translateY(2px)',
                 }}
               >

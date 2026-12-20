@@ -1,6 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+
+vi.mock('next/font/google', () => ({
+  Tajawal: () => ({ variable: '--font-tajawal', className: 'font-tajawal' }),
+  Cinzel: () => ({ variable: '--font-cinzel', className: 'font-cinzel' }),
+}));
+
 import { metadata } from '@/app/layout';
 
 describe('Arabic RTL & Typography Preservation (rtl-preservation.test.ts)', () => {

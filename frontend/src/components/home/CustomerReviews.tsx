@@ -74,8 +74,8 @@ export function CustomerReviews() {
               {/* Author footer */}
               <div className="pt-4 border-t border-white/5 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-sm text-white">{rev.name}</h4>
-                  <span className="text-xs text-zinc-500 font-mono">{rev.date}</span>
+                  <h3 className="font-bold text-sm text-white">{rev.name}</h3>
+                  <span className="text-xs text-zinc-400 font-mono">{rev.date}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-zinc-400">
                   <span className="flex items-center gap-1">
@@ -88,7 +88,7 @@ export function CustomerReviews() {
                     شراء مؤكد
                   </span>
                 </div>
-                <p className="text-xs text-zinc-500 truncate pt-1">
+                <p className="text-xs text-zinc-400 truncate pt-1">
                   القطعة: {rev.product}
                 </p>
               </div>

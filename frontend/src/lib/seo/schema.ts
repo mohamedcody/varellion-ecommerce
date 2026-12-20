@@ -162,15 +162,20 @@ export function buildProductSchema(product: Product, baseUrl: string = getBaseSi
  * Builds Schema.org breadcrumbs from array of items
  */
 export function buildBreadcrumbSchema(items: { name: string; item?: string; url?: string }[]) {
+  const baseUrl = getBaseSiteUrl();
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: items.map((breadcrumb, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: breadcrumb.name,
-      item: breadcrumb.item || breadcrumb.url || '',
-    })),
+    itemListElement: items.map((breadcrumb, index) => {
+      const raw = breadcrumb.item || breadcrumb.url || '';
+      const resolved = raw.startsWith('/') ? `${baseUrl}${raw}` : raw;
+      return {
+        '@type': 'ListItem',
+        position: index + 1,
+        name: breadcrumb.name,
+        item: resolved,
+      };
+    }),
   };
 }
 

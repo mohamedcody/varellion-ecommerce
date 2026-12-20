@@ -29,6 +29,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -340,5 +341,28 @@ class AuthControllerTest {
         verify(authService).googleLogin(captor.capture());
         assertThat(captor.getValue().getIdToken()).isEqualTo("mock-google-id-token");
         assertThat(captor.getValue().getPassword()).isEqualTo("LocalPassword123!");
+    }
+
+    @Test
+    @DisplayName("BP: GET /api/auth/session returns 200 with authenticated=false and Cache-Control no-store for guest")
+    void getSessionStatus_WithoutCookie_ReturnsFalseAndNoStore() throws Exception {
+        when(authService.hasValidRefreshSession(null)).thenReturn(false);
+
+        mockMvc.perform(get("/api/auth/session"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.authenticated").value(false));
+    }
+
+    @Test
+    @DisplayName("BP: GET /api/auth/session returns 200 with authenticated=true when valid refresh cookie is present")
+    void getSessionStatus_WithValidCookie_ReturnsTrueAndNoStore() throws Exception {
+        when(authService.hasValidRefreshSession("valid-refresh-cookie")).thenReturn(true);
+
+        mockMvc.perform(get("/api/auth/session")
+                        .cookie(new Cookie("refresh_token", "valid-refresh-cookie")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.authenticated").value(true));
     }
 }

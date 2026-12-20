@@ -148,7 +148,7 @@ public class AuthService {
                     String baseUsername = (identity.name() != null && !identity.name().isBlank())
                             ? identity.name().replaceAll("[^a-zA-Z0-9_]", "_").toLowerCase(Locale.ROOT)
                             : email.split("@")[0];
-                    String username = baseUsername + "_" + (int) (Math.random() * 10000);
+                    String username = baseUsername + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
 
                     User newUser = User.builder()
                             .username(username)
@@ -198,6 +198,27 @@ public class AuthService {
                 .build();
 
         return new AuthResult(response, refreshToken);
+    }
+
+    /**
+     * Non-throwing check for whether a presented refresh token cookie corresponds
+     * to a valid, active session. Enables silent frontend bootstrap without emitting
+     * 400/401 errors in guest browser consoles.
+     */
+    public boolean hasValidRefreshSession(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return false;
+        }
+        try {
+            String username = jwtService.extractUsername(refreshToken);
+            if (username == null || username.isBlank()) {
+                return false;
+            }
+            UserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
+            return jwtService.isRefreshTokenValid(refreshToken, userDetails);
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     public AuthResult refreshToken(String refreshToken) {

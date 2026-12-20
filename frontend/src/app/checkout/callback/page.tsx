@@ -267,7 +267,7 @@ function PaymentCallbackContent() {
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
-              <CardTitle className="text-base font-black text-foreground">
+              <CardTitle as="h2" className="text-base font-black text-foreground">
                 تعذر إتمام الدفع الإلكتروني عبر البنك
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -293,7 +293,7 @@ function PaymentCallbackContent() {
           )}
 
           <div className="space-y-3">
-            <h4 className="font-bold text-foreground">اختر كيف تفضل المتابعة دون فقدان طلبك:</h4>
+            <h3 className="font-bold text-foreground">اختر كيف تفضل المتابعة دون فقدان طلبك:</h3>
 
             <form onSubmit={handleConvertToCod} noValidate className="space-y-3">
               {showPhoneInput && (
@@ -396,7 +396,7 @@ function PaymentCallbackContent() {
 
 export default function PaymentCallbackPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <Suspense
         fallback={
           <div className="min-h-[50vh] flex items-center justify-center text-xs text-muted-foreground">
@@ -406,6 +406,6 @@ export default function PaymentCallbackPage() {
       >
         <PaymentCallbackContent />
       </Suspense>
-    </main>
+    </div>
   );
 }

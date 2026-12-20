@@ -137,7 +137,7 @@ function RegisterFormContent() {
               VARELLION
             </span>
           </div>
-          <CardTitle className="text-2xl font-bold text-foreground">
+          <CardTitle as="h1" className="text-2xl font-bold text-foreground">
             إنشاء حساب عميل جديد
           </CardTitle>
           <CardDescription className="text-xs text-muted-foreground">
@@ -197,7 +197,7 @@ function RegisterFormContent() {
                 />
               </div>
               {fieldErrors.username && (
-                <p id="username-error" className="text-[11px] text-rose-600 font-semibold">
+                <p id="username-error" role="alert" className="text-[11px] text-rose-600 font-semibold">
                   {fieldErrors.username}
                 </p>
               )}
@@ -241,7 +241,7 @@ function RegisterFormContent() {
                 />
               </div>
               {fieldErrors.email && (
-                <p id="email-error" className="text-[11px] text-rose-600 font-semibold">
+                <p id="email-error" role="alert" className="text-[11px] text-rose-600 font-semibold">
                   {fieldErrors.email}
                 </p>
               )}
@@ -295,7 +295,7 @@ function RegisterFormContent() {
                 </button>
               </div>
               {fieldErrors.password && (
-                <p id="password-error" className="text-[11px] text-rose-600 font-semibold">
+                <p id="password-error" role="alert" className="text-[11px] text-rose-600 font-semibold">
                   {fieldErrors.password}
                 </p>
               )}
@@ -349,7 +349,7 @@ function RegisterFormContent() {
                 </button>
               </div>
               {fieldErrors.confirmPassword && (
-                <p id="confirm-password-error" className="text-[11px] text-rose-600 font-semibold">
+                <p id="confirm-password-error" role="alert" className="text-[11px] text-rose-600 font-semibold">
                   {fieldErrors.confirmPassword}
                 </p>
               )}

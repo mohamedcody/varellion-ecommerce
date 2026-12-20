@@ -89,4 +89,43 @@ class IdempotencyServiceTest {
         assertThat(result.getOrderNumber()).isEqualTo("VAR-RETRY-SUCCESS");
         assertThat(invocationCount.get()).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("SEC: Same Idempotency-Key under different caller scopes MUST NOT leak cached order responses")
+    void execute_WithDifferentScopes_ShouldIsolateCachedResponses() {
+        AtomicInteger invocationCount = new AtomicInteger(0);
+        String sharedKey = "shared-key-123";
+
+        OrderResponseDto aliceOrder = idempotencyService.execute("user:alice", sharedKey, () -> {
+            invocationCount.incrementAndGet();
+            return OrderResponseDto.builder()
+                    .orderNumber("VAR-ALICE-001")
+                    .customerName("Alice")
+                    .build();
+        });
+
+        OrderResponseDto bobOrder = idempotencyService.execute("user:bob", sharedKey, () -> {
+            invocationCount.incrementAndGet();
+            return OrderResponseDto.builder()
+                    .orderNumber("VAR-BOB-001")
+                    .customerName("Bob")
+                    .build();
+        });
+
+        assertThat(aliceOrder.getOrderNumber()).isEqualTo("VAR-ALICE-001");
+        assertThat(bobOrder.getOrderNumber()).isEqualTo("VAR-BOB-001");
+        assertThat(invocationCount.get()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("SEC: Rejects excessively long Idempotency-Key headers with HTTP 400")
+    void execute_WhenKeyExceedsMaxLength_ShouldThrowBadRequest() {
+        String oversizedKey = "a".repeat(257);
+
+        assertThatThrownBy(() -> idempotencyService.execute("user:alice", oversizedKey, () ->
+                OrderResponseDto.builder().orderNumber("VAR-NEVER").build()
+        ))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("status", HttpStatus.BAD_REQUEST);
+    }
 }

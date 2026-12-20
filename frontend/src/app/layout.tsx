@@ -48,6 +48,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={`scroll-smooth ${tajawal.variable} ${cinzel.variable}`}>
       <head>
+        <link rel="preconnect" href="https://images.unsplash.com" />
         <JsonLd data={organizationSchema} id="organization-schema" />
         <JsonLd data={webSiteSchema} id="website-schema" />
       </head>

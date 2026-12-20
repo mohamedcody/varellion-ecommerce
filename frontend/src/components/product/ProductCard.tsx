@@ -21,6 +21,7 @@ interface ProductCardProps {
 export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   const [isAdded, setIsAdded] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [failedImages, setFailedImages] = useState<Record<number, boolean>>({});
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const { addItem } = useCart();
   const addedTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -94,15 +95,21 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               const isCurrent = activeImageIndex === idx;
               const isSecondaryHover = activeImageIndex === 0 && idx === 1;
 
+              const imgSrc = failedImages[idx] ? FALLBACK_IMAGE : img.imageUrl;
+              const isDataUri = imgSrc.startsWith('data:');
+
               return (
                 <Image
                   key={img.imageId || idx}
-                  src={img.imageUrl || FALLBACK_IMAGE}
+                  src={imgSrc}
                   alt={img.altAr || product.nameAr}
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                  priority={idx === 0}
-                  unoptimized={(img.imageUrl || FALLBACK_IMAGE).startsWith('data:')}
+                  loading="lazy"
+                  unoptimized={isDataUri}
+                  onError={() => {
+                    setFailedImages((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+                  }}
                   className={cn(
                     'object-cover object-center transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
                     isCurrent
@@ -115,7 +122,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               );
             })
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-obsidian-950 text-zinc-500 text-xs">
+            <div className="flex h-full w-full items-center justify-center bg-obsidian-950 text-zinc-400 text-xs">
               لا توجد صورة
             </div>
           )}
@@ -127,7 +134,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
         {/* Mobile Dot Indicators for Multi-Image Preview */}
         {hasMultipleImages && (
           <div
-            className="absolute bottom-3 inset-x-0 flex items-center justify-center gap-2 z-10 pointer-events-auto"
+            className="absolute bottom-2 inset-x-0 flex items-center justify-center gap-1 z-10 pointer-events-auto"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -142,16 +149,20 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
                   e.stopPropagation();
                   setActiveImageIndex(idx);
                 }}
-                className={cn(
-                  'relative h-1.5 rounded-full transition-all duration-300 cursor-pointer shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 p-0',
-                  'before:absolute before:-inset-2 before:content-[""]',
-                  activeImageIndex === idx
-                    ? 'w-5 bg-[#C5A059]'
-                    : 'w-1.5 bg-white/50 hover:bg-white'
-                )}
+                className="flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 p-0"
                 aria-label={`عرض صورة ${idx + 1} من ${availableImages.length} لـ ${product.nameAr}`}
                 aria-current={activeImageIndex === idx}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'block h-1.5 rounded-full transition-all duration-300 shadow-xs',
+                    activeImageIndex === idx
+                      ? 'w-4 bg-[#C5A059]'
+                      : 'w-1.5 bg-white/60 hover:bg-white'
+                  )}
+                />
+              </button>
             ))}
           </div>
         )}
@@ -235,7 +246,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
             isAdded
               ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'
               : product.availableStock <= 0
-              ? 'bg-white/5 border border-white/10 text-zinc-500 cursor-not-allowed'
+              ? 'bg-white/5 border border-white/10 text-zinc-400 cursor-not-allowed'
               : 'bg-[#C5A059] hover:bg-[#D4BC9A] text-[#0E0F11] cursor-pointer active:scale-98'
           )}
           aria-label={`إضافة ${product.nameAr} إلى سلة المشتريات`}

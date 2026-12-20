@@ -62,6 +62,15 @@ public class AuthController {
                 .body(result.response());
     }
 
+    @GetMapping("/session")
+    public ResponseEntity<Map<String, Boolean>> getSessionStatus(
+            @CookieValue(name = "refresh_token", required = false) String cookieRefreshToken) {
+        boolean authenticated = authService.hasValidRefreshSession(cookieRefreshToken);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(Map.of("authenticated", authenticated));
+    }
+
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refreshToken(
             @CookieValue(name = "refresh_token", required = false) String cookieRefreshToken,

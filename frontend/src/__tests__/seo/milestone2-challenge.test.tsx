@@ -29,6 +29,23 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+vi.mock('next/image', () => ({
+  default: ({
+    src,
+    alt,
+    fill: _fill,
+    priority: _priority,
+    unoptimized: _unoptimized,
+    fetchPriority: _fetchPriority,
+    ...rest
+  }: React.ImgHTMLAttributes<HTMLImageElement> & {
+    fill?: boolean;
+    priority?: boolean;
+    unoptimized?: boolean;
+    fetchPriority?: string;
+  }) => <img src={src} alt={alt ?? ''} {...rest} />,
+}));
+
 describe('Milestone 2 Empirical Stress-Test & Challenge Suite', () => {
   const sampleProduct: Product = {
     productId: 'test-watch-uuid-001',

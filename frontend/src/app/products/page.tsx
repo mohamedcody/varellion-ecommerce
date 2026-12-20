@@ -210,7 +210,7 @@ function ProductsContent() {
           <Link href="/" className="hover:text-white transition-colors">
             الرئيسية
           </Link>
-          <span aria-hidden="true" className="text-zinc-600">/</span>
+          <span aria-hidden="true" className="text-zinc-400">/</span>
           <Link
             href="/products"
             className={activeCategoryName ? 'hover:text-white transition-colors' : 'font-semibold text-white'}
@@ -220,7 +220,7 @@ function ProductsContent() {
           </Link>
           {activeCategoryName && (
             <>
-              <span aria-hidden="true" className="text-zinc-600">/</span>
+              <span aria-hidden="true" className="text-zinc-400">/</span>
               <span className="font-semibold text-[#C5A059]" aria-current="page">
                 {activeCategoryName}
               </span>
@@ -268,14 +268,15 @@ function ProductsContent() {
           <div className="relative">
             <div
               className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none scroll-smooth touch-pan-x"
-              role="tablist"
+              role="group"
               aria-label="أقسام المنتجات"
               style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
             >
               <button
                 type="button"
                 onClick={() => handleCategorySelect('all')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                aria-pressed={selectedCategory === 'all'}
+                className={`inline-flex min-h-[40px] items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                   selectedCategory === 'all'
                     ? 'bg-[#C5A059] text-[#0E0F11] border-[#C5A059] shadow-xs'
                     : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
@@ -293,7 +294,7 @@ function ProductsContent() {
                   setCurrentPage(0);
                   updateUrl(selectedCategory, debouncedSearch, sortBy, nextFeatured);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                className={`inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                   isFeaturedOnly
                     ? 'bg-[#C5A059]/20 text-[#C5A059] border-[#C5A059]'
                     : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
@@ -311,7 +312,8 @@ function ProductsContent() {
                   key={cat.categoryId}
                   type="button"
                   onClick={() => handleCategorySelect(cat.slug)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
+                  aria-pressed={isSelected}
+                  className={`inline-flex min-h-[40px] items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap border ${
                     isSelected
                       ? 'bg-[#C5A059] text-[#0E0F11] border-[#C5A059] shadow-xs'
                       : 'bg-[#161920] text-zinc-400 border-white/10 hover:text-white hover:bg-white/5'
@@ -342,14 +344,18 @@ function ProductsContent() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/5">
             {/* Live Search Input */}
             <div className="relative w-full sm:w-80">
+              <label htmlFor="catalog-search-input" className="sr-only">
+                ابحث في كتالوج المنتجات
+              </label>
               <Input
+                id="catalog-search-input"
                 type="text"
                 placeholder="ابحث بالاسم، الموديل، أو كود الساعة..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full pl-9 pr-9 bg-[#161920] border-white/10 text-white placeholder:text-zinc-500 focus:border-[#C5A059] text-xs h-10 rounded-xl"
+                className="w-full pl-10 pr-9 bg-[#161920] border-white/10 text-white placeholder:text-zinc-400 focus:border-[#C5A059] text-xs h-10 rounded-xl"
               />
-              <Search className="w-4 h-4 text-zinc-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               {searchInput && (
                 <button
                   type="button"
@@ -358,10 +364,10 @@ function ProductsContent() {
                     setDebouncedSearch('');
                     updateUrl(selectedCategory, '', sortBy);
                   }}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                  className="absolute left-1 top-1/2 -translate-y-1/2 flex min-h-[32px] min-w-[32px] items-center justify-center rounded-md text-zinc-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
                   aria-label="مسح البحث"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -388,7 +394,7 @@ function ProductsContent() {
                 <select
                   value={sortBy}
                   onChange={(e) => handleSortChange(e.target.value as any)}
-                  className="bg-transparent border-none text-xs font-semibold text-white focus:outline-hidden cursor-pointer"
+                  className="bg-transparent border-none text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 rounded cursor-pointer"
                   aria-label="ترتيب المنتجات"
                 >
                   <option value="bestseller" className="bg-[#141619] text-white">الأكثر طلباً ومبيعاً</option>
@@ -413,10 +419,10 @@ function ProductsContent() {
                     setCurrentPage(0);
                     updateUrl(selectedCategory, debouncedSearch, sortBy, false);
                   }}
-                  className="mr-1 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                  className="mr-1 flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full text-zinc-400 hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
                   aria-label="إلغاء تصفية القطع المميزة"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -474,7 +480,7 @@ function ProductsContent() {
                     key={idx}
                     type="button"
                     onClick={() => setCurrentPage(idx)}
-                    className={`w-8 h-8 rounded-lg text-xs font-bold transition-colors ${
+                    className={`min-h-[40px] min-w-[40px] rounded-lg text-xs font-bold transition-colors ${
                       currentPage === idx
                         ? 'bg-[#C5A059] text-[#0E0F11]'
                         : 'text-zinc-400 hover:text-white hover:bg-white/5'

@@ -5,13 +5,16 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 
 export const metadata = {
+  alternates: {
+    canonical: '/policies/terms',
+  },
   title: 'الشروط والأحكام وضمان الأصالة | VARELLION',
   description: 'الشروط والأحكام الرسمية وضمان الأصالة والمواد الفاخرة لمتجر VARELLION.',
 };
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-background py-10 md:py-16">
+    <div className="min-h-screen bg-background py-10 md:py-16">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl text-start">
         {/* Breadcrumb */}
         <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
@@ -40,7 +43,7 @@ export default function TermsPage() {
         <div className="space-y-6">
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>ضمان المواد والخامات الطبيعية 100%</span>
               </CardTitle>
@@ -54,7 +57,7 @@ export default function TermsPage() {
 
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <Award className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>الأسعار والعملة</span>
               </CardTitle>
@@ -77,6 +80,6 @@ export default function TermsPage() {
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

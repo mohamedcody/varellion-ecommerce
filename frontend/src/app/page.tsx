@@ -30,12 +30,17 @@ function HeroVisualCard({
   image,
   aspectRatio = 'aspect-4/5',
   className = '',
+  priority = false,
 }: {
   product: Product | null;
   image: string;
   aspectRatio?: string;
   className?: string;
+  priority?: boolean;
 }) {
+  const safeImage = image || FALLBACK_IMAGE;
+  const isDataUri = safeImage.startsWith('data:');
+
   return (
     <div
       className={cn(
@@ -45,13 +50,14 @@ function HeroVisualCard({
       )}
     >
       <Image
-        src={image || FALLBACK_IMAGE}
+        src={safeImage}
         alt={product?.nameAr || 'ساعة VARELLION الفاخرة'}
         fill
-        sizes="(max-width: 1024px) 100vw, 50vw"
-        priority
-        unoptimized={(image || FALLBACK_IMAGE).startsWith('data:')}
+        sizes="(max-width: 1024px) 100vw, 42vw"
         className="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+        priority={priority}
+        fetchPriority={priority ? 'high' : 'auto'}
+        unoptimized={isDataUri}
       />
 
       {/* Dark Luxury Vignette Overlay */}
@@ -66,9 +72,9 @@ function HeroVisualCard({
           </span>
         </div>
 
-        <h3 className="text-lg sm:text-xl font-bold text-white tracking-wide">
+        <h2 className="text-lg sm:text-xl font-bold text-white tracking-wide">
           {product?.nameAr || 'ساعة فارليون كرونوغراف الملكية'}
-        </h3>
+        </h2>
         <p className="text-xs text-zinc-300 mt-1 line-clamp-1 leading-relaxed">
           {product?.descriptionAr || 'دقة واحترافية لا تضاهى بتصميم يعكس هيبتك اليومية.'}
         </p>
@@ -84,7 +90,7 @@ function HeroVisualCard({
 
           <Link
             href={product ? `/products/${product.slug}` : '/products'}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gold-500 text-obsidian-950 font-bold text-xs hover:bg-gold-600 hover:text-white transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-gold-500 text-obsidian-950 font-bold text-xs hover:bg-[#D4BC9A] hover:text-obsidian-950 transition-colors shadow-sm"
           >
             <span>عاين واطلب القطعة</span>
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,7 +163,7 @@ export default async function HomePage() {
                   <Button
                     variant="luxury"
                     size="lg"
-                    className="gap-2.5 shadow-sm min-h-[46px] px-5 sm:px-6 text-xs sm:text-sm font-bold bg-gold-500 text-obsidian-950 hover:bg-gold-600 hover:text-white"
+                    className="gap-2.5 shadow-sm min-h-[46px] px-5 sm:px-6 text-xs sm:text-sm font-bold bg-gold-500 text-obsidian-950 hover:bg-[#D4BC9A] hover:text-obsidian-950"
                   >
                     <span>استكشف مجموعة الساعات</span>
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -200,6 +206,7 @@ export default async function HomePage() {
                 product={flagshipProduct}
                 image={flagshipImage}
                 aspectRatio="aspect-4/5"
+                priority
               />
             </div>
           </div>
@@ -345,6 +352,7 @@ export default async function HomePage() {
                     alt={cat.nameAr}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                    loading="lazy"
                     unoptimized={(categoryCover || FALLBACK_IMAGE).startsWith('data:')}
                     className="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 opacity-60 group-hover:opacity-75"
                   />
@@ -407,7 +415,7 @@ export default async function HomePage() {
               <Button
                 variant="luxury"
                 size="lg"
-                className="gap-2 px-8 min-h-[48px] text-sm font-bold bg-gold-500 text-obsidian-950 hover:bg-gold-600 hover:text-white shadow-md"
+                className="gap-2 px-8 min-h-[48px] text-sm font-bold bg-gold-500 text-obsidian-950 hover:bg-[#D4BC9A] hover:text-obsidian-950 shadow-md"
               >
                 <span>تسوق التشكيلة الفاخرة الآن</span>
                 <ArrowLeft className="w-4 h-4" />

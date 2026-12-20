@@ -5,13 +5,16 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 
 export const metadata = {
+  alternates: {
+    canonical: '/policies/returns',
+  },
   title: 'سياسة الاستبدال والاسترجاع والضمان | VARELLION',
   description: 'ضمان الاستبدال والاسترجاع لمدة 14 يوماً وفق قانون حماية المستهلك المصري من متجر VARELLION.',
 };
 
 export default function ReturnsPolicyPage() {
   return (
-    <main className="min-h-screen bg-background py-10 md:py-16">
+    <div className="min-h-screen bg-background py-10 md:py-16">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl text-start">
         {/* Breadcrumb */}
         <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
@@ -40,7 +43,7 @@ export default function ReturnsPolicyPage() {
         <div className="space-y-6">
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>حق المعاينة الكاملة أثناء الاستلام</span>
               </CardTitle>
@@ -54,7 +57,7 @@ export default function ReturnsPolicyPage() {
 
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>شروط الاستبدال والاسترجاع خلال 14 يوماً</span>
               </CardTitle>
@@ -71,7 +74,7 @@ export default function ReturnsPolicyPage() {
 
           <Card className="border-border bg-card">
             <CardHeader className="pb-3 border-b border-border/40">
-              <CardTitle className="text-base font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-base font-bold flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-gold-500" aria-hidden="true" />
                 <span>طريقة تقديم طلب استبدال أو إرجاع</span>
               </CardTitle>
@@ -94,6 +97,6 @@ export default function ReturnsPolicyPage() {
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

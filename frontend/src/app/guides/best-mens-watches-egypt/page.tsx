@@ -144,7 +144,7 @@ export default function BestMensWatchesGuidePage() {
           </ul>
           <div className="pt-2 flex flex-wrap gap-3">
             <Link href="/products?category=watches">
-              <Button variant="luxury" className="gap-2 bg-gold-500 text-obsidian-950 hover:bg-gold-600 hover:text-white font-bold">
+              <Button variant="luxury" className="gap-2 bg-gold-500 text-obsidian-950 hover:bg-[#D4BC9A] hover:text-obsidian-950 font-bold">
                 <span>تصفح تشكيلة الساعات الرجالية</span>
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               </Button>

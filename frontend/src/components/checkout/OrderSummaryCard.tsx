@@ -121,6 +121,7 @@ export function OrderSummaryCard({
           <div
             className="w-full h-1.5 rounded-full bg-border/60 overflow-hidden"
             role="progressbar"
+            aria-label="نسبة التقدم للحصول على شحن مجاني"
             aria-valuenow={Math.round(freeShippingProgress)}
             aria-valuemin={0}
             aria-valuemax={100}

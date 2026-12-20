@@ -228,7 +228,7 @@ ${directTrackUrl}
         <div className="md:col-span-7 space-y-6">
           <Card className="border border-border/80 bg-card shadow-xs">
             <CardHeader className="border-b border-border/40 pb-3">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-sm font-bold flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
                 <span>ماذا يحدث بعد ذلك؟ (خطوات التوصيل)</span>
               </CardTitle>
@@ -240,7 +240,7 @@ ${directTrackUrl}
                   1
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground">مراجعة وتأكيد هاتفي</h4>
+                  <h3 className="font-bold text-foreground">مراجعة وتأكيد هاتفي</h3>
                   <p className="text-muted-foreground mt-0.5 leading-relaxed">
                     سيتواصل معك ممثل خدمة عملاء VARELLION هاتفياً أو عبر واتساب لتأكيد جاهزية العنوان وموعد التسليم.
                   </p>
@@ -253,7 +253,7 @@ ${directTrackUrl}
                   2
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground">التجهيز والتغليف الملكي</h4>
+                  <h3 className="font-bold text-foreground">التجهيز والتغليف الملكي</h3>
                   <p className="text-muted-foreground mt-0.5 leading-relaxed">
                     يتم فحص القطع يدوياً ووضعها في علب VARELLION الفاخرة مع بطاقات الضمان المعتمدة.
                   </p>
@@ -266,9 +266,9 @@ ${directTrackUrl}
                   3
                 </div>
                 <div>
-                  <h4 className="font-bold text-foreground">
+                  <h3 className="font-bold text-foreground">
                     {paymentDisplay.stepTitle}
-                  </h4>
+                  </h3>
                   <p className="text-muted-foreground mt-0.5 leading-relaxed">
                     {paymentDisplay.stepDescription}
                   </p>
@@ -281,7 +281,7 @@ ${directTrackUrl}
           {order && (
             <Card className="border border-border/80 bg-card shadow-xs">
               <CardHeader className="border-b border-border/40 pb-3">
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
+                <CardTitle as="h2" className="text-sm font-bold flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
                   <span>بيانات الشحن والتوصيل</span>
                 </CardTitle>
@@ -323,7 +323,7 @@ ${directTrackUrl}
           {/* WhatsApp Tracking Concierge Card */}
           <Card className="border border-emerald-500/30 bg-emerald-500/5 shadow-xs">
             <CardHeader className="border-b border-emerald-500/20 pb-3">
-              <CardTitle className="text-sm font-bold flex items-center justify-between">
+              <CardTitle as="h2" className="text-sm font-bold flex items-center justify-between">
                 <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400">
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   <span>خدمة تتبع الطلب عبر واتساب (WhatsApp Concierge)</span>
@@ -349,7 +349,7 @@ ${directTrackUrl}
                     type="button"
                     variant="default"
                     size="default"
-                    className="w-full gap-2 text-xs font-bold bg-[#25D366] hover:bg-[#20ba5a] text-white cursor-pointer min-h-[42px]"
+                    className="w-full gap-2 text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer min-h-[42px]"
                   >
                     <MessageCircle className="w-4 h-4" aria-hidden="true" />
                     <span>تأكيد ومتابعة الطلب مع خدمة العملاء عبر واتساب</span>
@@ -420,7 +420,7 @@ ${directTrackUrl}
         <div className="md:col-span-5">
           <Card className="border border-border/80 bg-card/90 shadow-md">
             <CardHeader className="border-b border-border/50 pb-3">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
+              <CardTitle as="h2" className="text-sm font-bold flex items-center gap-2">
                 <Package className="h-4 w-4 text-primary" aria-hidden="true" />
                 <span>فاتورة المنتجات</span>
               </CardTitle>
@@ -483,7 +483,7 @@ ${directTrackUrl}
 
 export default function OrderSuccessPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <Suspense
         fallback={
           <div className="min-h-[50vh] flex items-center justify-center text-xs text-muted-foreground">
@@ -493,6 +493,6 @@ export default function OrderSuccessPage() {
       >
         <OrderSuccessContent />
       </Suspense>
-    </main>
+    </div>
   );
 }

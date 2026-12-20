@@ -77,7 +77,7 @@ public class AdminCategoryController {
     @PatchMapping("/{categoryId}/status")
     public ResponseEntity<ApiResponse<AdminCategoryDto>> toggleCategoryStatus(
             @PathVariable UUID categoryId,
-            @RequestBody ToggleProductStatusRequest request
+            @Valid @RequestBody ToggleProductStatusRequest request
     ) {
         AdminCategoryDto updated = categoryService.toggleCategoryStatus(categoryId, Boolean.TRUE.equals(request.getIsActive()));
         return ResponseEntity.ok(ApiResponse.success("تم تغيير حالة القسم بنجاح", updated));

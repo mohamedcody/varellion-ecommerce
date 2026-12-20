@@ -390,7 +390,8 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<OrderResponseDto> getCustomerOrders(String usernameOrEmail, int page, int limit) {
         Customer customer = customerService.getOrCreateCustomerForUser(usernameOrEmail);
-        Pageable pageable = PageRequest.of(Math.max(0, page), Math.max(1, limit));
+        int sanitizedLimit = Math.max(1, Math.min(100, limit));
+        Pageable pageable = PageRequest.of(Math.max(0, page), sanitizedLimit);
         Page<Order> orderPage = orderRepository.findByCustomerUserIdOrderByCreatedAtDesc(customer.getUserId(), pageable);
         return orderPage.getContent().stream()
                 .map(this::mapToDto)

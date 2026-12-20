@@ -72,9 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Silent Session Hydration on Initial Mount:
-   * Calls /api/auth/refresh with credentials: 'include'.
-   * If an active HttpOnly refresh_token cookie exists, backend returns a fresh access token.
-   * If cookie is absent/expired, silently falls back to unauthenticated guest mode.
+   * Probes GET /api/auth/session (200 OK) before calling POST /api/auth/refresh so
+   * guest visitors do not generate 400/401 browser console errors on page load.
    * STRICT SECURITY: Refresh token from JSON is completely ignored; localStorage is NEVER used.
    */
   useEffect(() => {
@@ -82,6 +81,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     async function initSession() {
       try {
+        const session = await authService.getSessionStatus();
+        if (!isMounted || !session?.authenticated) {
+          if (isMounted) {
+            setApiAccessToken(null);
+            setUser(null);
+            setAccessToken(null);
+          }
+          return;
+        }
+
         const res = await authService.refreshToken();
         if (isMounted && res.accessToken) {
           setApiAccessToken(res.accessToken);
@@ -93,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } catch {
-        // Expected for guest visitors without active session
+        // Expected for guest visitors or when backend is unreachable
         if (isMounted) {
           setApiAccessToken(null);
           setUser(null);

@@ -221,14 +221,16 @@ function TrackOrderContent() {
             {/* Quick Demo Helper Hint */}
             <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground pt-1">
               <span>أدخل رقم الطلب الموجود في رسالة التأكيد أو الفاتورة.</span>
-              <button
-                type="button"
-                onClick={handleApplyDemoOrder}
-                className="text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                <span>تجربة أوردر افتراضي للاختبار</span>
-              </button>
+              {process.env.NODE_ENV !== 'production' && (
+                <button
+                  type="button"
+                  onClick={handleApplyDemoOrder}
+                  className="text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  <span>تجربة أوردر افتراضي للاختبار</span>
+                </button>
+              )}
             </div>
           </form>
         </CardContent>
@@ -261,7 +263,7 @@ function TrackOrderContent() {
 
 export default function TrackOrderPage() {
   return (
-    <main className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background">
       <Suspense
         fallback={
           <div className="min-h-[50vh] flex items-center justify-center text-xs text-muted-foreground">
@@ -271,6 +273,6 @@ export default function TrackOrderPage() {
       >
         <TrackOrderContent />
       </Suspense>
-    </main>
+    </div>
   );
 }
